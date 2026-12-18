@@ -20,6 +20,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Firebase SDK (Compat untuk integrasi single-file HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -66,9 +70,17 @@
                     <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span id="current-date-display">Hari ini</span>
                 </div>
+                <button id="cloud-sync-btn" type="button" onclick="handleCloudAuthClick()" class="text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Login Google untuk sinkronisasi cloud antar perangkat">
+                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                    <span id="cloud-sync-label" class="hidden sm:inline">Sinkron Cloud</span>
+                </button>
                 <button onclick="openUserSwitcher()" class="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Ganti pengguna atau buat profil baru">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i>
                     <span id="header-username" class="max-w-[90px] truncate">Profil</span>
+                </button>
+                <button id="cloud-auth-btn" onclick="handleCloudAuthClick()" class="text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Sinkronisasi Cloud dengan Akun Google">
+                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                    <span id="cloud-auth-label" class="hidden sm:inline">Login Google</span>
                 </button>
                 <button onclick="openResetModal()" class="text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Reset daftar makanan hari ini">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
@@ -97,6 +109,21 @@
             </div>
 
             <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <!-- Tombol Login Google Cloud Sync -->
+                <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-0.5">
+                        <p class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="cloud" class="w-4 h-4 text-indigo-600"></i>
+                            Sinkronisasi Otomatis (iPhone & Windows)
+                        </p>
+                        <p id="ob-cloud-status" class="text-[11px] text-slate-600">Login dengan Google agar data selalu sama di semua perangkat.</p>
+                    </div>
+                    <button type="button" id="ob-google-login-btn" onclick="handleCloudAuthClick()" class="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0">
+                        <i data-lucide="log-in" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Login Google</span>
+                    </button>
+                </div>
+
                 <!-- Daftar Pengguna Tersimpan -->
                 <div id="saved-users-section" class="hidden space-y-2.5">
                     <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pengguna Tersimpan</h3>
@@ -758,6 +785,33 @@
     </div>
 
     <script>
+        // --- 0. KONFIGURASI FIREBASE (CLOUD SYNC) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyC3R8ltLze9bV8JsbDVNhUXJmPS7OXEtck",
+            authDomain: "kaloritrackid.firebaseapp.com",
+            projectId: "kaloritrackid",
+            storageBucket: "kaloritrackid.firebasestorage.app",
+            messagingSenderId: "992827491746",
+            appId: "1:992827491746:web:5002bd8e3bee231cca5efb",
+            measurementId: "G-WNN5PL6LV5"
+        };
+
+        let firebaseApp = null;
+        let firebaseAuth = null;
+        let firebaseDb = null;
+        let currentCloudUser = null;
+        let unsubscribeCloud = null;
+
+        try {
+            if (typeof firebase !== 'undefined') {
+                firebaseApp = firebase.initializeApp(firebaseConfig);
+                firebaseAuth = firebase.auth();
+                firebaseDb = firebase.firestore();
+            }
+        } catch (err) {
+            console.error("Gagal menginisialisasi Firebase:", err);
+        }
+
         // --- 1. DATA QUICK ADD MENU INDONESIA & PRAKTIS ---
         const QUICK_ADD_ITEMS = [
             { name: "Nasi Putih (1 centong / 100g)", calories: 130, protein: 2.7, carbs: 28, fat: 0.3 },
@@ -923,6 +977,7 @@
             renderQuickAddButtons();
             renderExerciseOptions();
             setupEventListeners();
+            initFirebaseAuthListener();
 
             if (!appState.currentUser) {
                 openUserSwitcher(true);
@@ -931,52 +986,194 @@
             }
         });
 
-        function initUsers() {
-            try {
-                const savedUsers = localStorage.getItem(STORAGE_KEY_USERS);
-                appState.users = savedUsers ? JSON.parse(savedUsers) : [];
-                const activeUser = localStorage.getItem(STORAGE_KEY_ACTIVE_USER);
-                if (activeUser && appState.users.includes(activeUser)) {
-                    appState.currentUser = activeUser;
-                } else {
-                    appState.currentUser = null;
+        function initFirebaseAuthListener() {
+            if (!firebaseAuth) return;
+            firebaseAuth.onAuthStateChanged((user) => {
+                currentCloudUser = user || null;
+                updateCloudAuthUI();
+                if (user) {
+                    subscribeCloudData(user.uid);
+                } else if (unsubscribeCloud) {
+                    unsubscribeCloud();
+                    unsubscribeCloud = null;
                 }
-            } catch (err) {
-                console.error("Gagal membaca daftar pengguna:", err);
-                appState.users = [];
-                appState.currentUser = null;
+            });
+        }
+
+        function updateCloudAuthUI() {
+            const btn = document.getElementById('cloud-auth-btn');
+            const label = document.getElementById('cloud-auth-label');
+            if (!btn || !label) return;
+
+            if (currentCloudUser) {
+                btn.className = "text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer";
+                btn.title = `Tersinkron ke Cloud sebagai ${currentCloudUser.email} (klik untuk keluar)`;
+                label.textContent = "Cloud Aktif";
+            } else {
+                btn.className = "text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer";
+                btn.title = "Sinkronisasi Cloud dengan Akun Google";
+                label.textContent = "Login Google";
             }
         }
 
-        function loadUserData(username) {
+        async function handleCloudAuthClick() {
+            if (!firebaseAuth) {
+                showToast("Firebase belum siap dimuat", "rose");
+                return;
+            }
+            if (currentCloudUser) {
+                try {
+                    await firebaseAuth.signOut();
+                    showToast("Keluar dari sinkronisasi Cloud", "slate");
+                } catch (err) {
+                    console.error("Gagal logout:", err);
+                    showToast("Gagal keluar dari akun Google", "rose");
+                }
+                return;
+            }
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                await firebaseAuth.signInWithPopup(provider);
+                showToast("Berhasil login Google! Sinkronisasi Cloud aktif.", "emerald");
+            } catch (err) {
+                console.error("Gagal login Google:", err);
+                showToast("Gagal login Google. Pastikan domain sudah diizinkan di Firebase.", "rose");
+            }
+        }
+
+        function subscribeCloudData(uid) {
+            if (!firebaseDb) return;
+            if (unsubscribeCloud) unsubscribeCloud();
+
+            const docRef = firebaseDb.collection('users').doc(uid);
+            unsubscribeCloud = docRef.onSnapshot((doc) => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    if (data.profile) {
+                        appState.profile = { ...appState.profile, ...data.profile };
+                    }
+                    if (data.history) {
+                        appState.history = data.history;
+                    }
+                    const dayData = appState.history[appState.selectedDate] || { foods: [], exercises: [] };
+                    appState.foods = dayData.foods ? [...dayData.foods] : [];
+                    appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
+
+                    applyProfileToInputs();
+                    recalculateProfile();
+                    renderFoodList();
+                    renderExerciseList();
+                    updateExercisePreview();
+                    renderDashboard();
+                } else if (appState.currentUser) {
+                    // Unggah data lokal pertama kali jika cloud masih kosong
+                    saveToCloud();
+                }
+            }, (err) => {
+                console.error("Error sinkronisasi Cloud:", err);
+            });
+        }
+
+        function saveToCloud() {
+            if (!firebaseDb || !currentCloudUser) return;
+            firebaseDb.collection('users').doc(currentCloudUser.uid).set({
+                profile: appState.profile,
+                history: appState.history,
+                updatedAt: new Date().toISOString()
+            }, { merge: true }).catch((err) => {
+                console.error("Gagal menyimpan ke Cloud:", err);
+            });
+        }
+
+        // --- 4. MANAJEMEN PENGGUNA, PROFIL & PENYIMPANAN ---
+        function initUsers() {
+            try {
+                const storedUsers = JSON.parse(localStorage.getItem(STORAGE_KEY_USERS) || '[]');
+                appState.users = Array.isArray(storedUsers) ? storedUsers : [];
+                const activeUser = localStorage.getItem(STORAGE_KEY_ACTIVE_USER);
+                appState.currentUser = (activeUser && appState.users.includes(activeUser)) ? activeUser : null;
+            } catch (err) {
+                console.error("Gagal memuat daftar pengguna:", err);
+                appState.users = [];
+                appState.currentUser = null;
+            }
+            const headerUsername = document.getElementById('header-username');
+            if (headerUsername) {
+                headerUsername.textContent = appState.currentUser || 'Profil';
+            }
+        }
+
+        function openUserSwitcher(isInitial = false) {
+            const overlay = document.getElementById('onboarding-overlay');
+            const closeBtn = document.getElementById('close-onboarding-btn');
+            const savedSection = document.getElementById('saved-users-section');
+            const savedList = document.getElementById('saved-users-list');
+
+            if (closeBtn) {
+                closeBtn.classList.toggle('hidden', isInitial && !appState.currentUser);
+            }
+
+            if (savedSection && savedList) {
+                if (appState.users.length > 0) {
+                    savedSection.classList.remove('hidden');
+                    savedList.innerHTML = appState.users.map(name => `
+                        <button type="button" onclick="selectUser('${name.replace(/'/g, "\\'")}')" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${name === appState.currentUser ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-slate-700'} text-xs font-semibold transition-colors cursor-pointer">
+                            <span class="truncate">${name}</span>
+                            ${name === appState.currentUser ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">Aktif</span>' : ''}
+                        </button>
+                    `).join('');
+                } else {
+                    savedSection.classList.add('hidden');
+                }
+            }
+
+            if (overlay) {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            }
+            lucide.createIcons();
+        }
+
+        function closeOnboarding() {
+            const overlay = document.getElementById('onboarding-overlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        function selectUser(username) {
             appState.currentUser = username;
             localStorage.setItem(STORAGE_KEY_ACTIVE_USER, username);
+            loadUserData(username);
+            closeOnboarding();
+            showToast(`Berhasil beralih ke profil ${username}`);
+        }
 
+        function loadUserData(username) {
             const headerUsername = document.getElementById('header-username');
             if (headerUsername) headerUsername.textContent = username;
 
-            const todayKey = getDateKey();
             try {
-                const savedProfile = localStorage.getItem(getUserStorageKey(username, 'profile'));
-                const savedHistory = localStorage.getItem(getUserStorageKey(username, 'history'));
-
+                const savedProfile = JSON.parse(localStorage.getItem(getUserStorageKey(username, 'profile')) || 'null');
                 if (savedProfile) {
-                    appState.profile = { ...appState.profile, ...JSON.parse(savedProfile) };
+                    appState.profile = { ...appState.profile, ...savedProfile };
                 }
-                appState.history = savedHistory ? JSON.parse(savedHistory) : {};
+                const savedHistory = JSON.parse(localStorage.getItem(getUserStorageKey(username, 'history')) || '{}');
+                appState.history = (savedHistory && typeof savedHistory === 'object') ? savedHistory : {};
             } catch (err) {
-                console.error("Gagal membaca data pengguna:", err);
+                console.error("Gagal memuat data pengguna:", err);
                 appState.history = {};
             }
 
-            appState.selectedDate = todayKey;
-            const dayData = appState.history[todayKey] || { foods: [], exercises: [] };
-            appState.foods = dayData.foods ? [...dayData.foods] : [];
-            appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
+            appState.selectedDate = getDateKey();
+            const dayData = appState.history[appState.selectedDate] || { foods: [], exercises: [] };
+            appState.foods = Array.isArray(dayData.foods) ? [...dayData.foods] : [];
+            appState.exercises = Array.isArray(dayData.exercises) ? [...dayData.exercises] : [];
 
-            syncDateUI();
             applyProfileToInputs();
             recalculateProfile();
+            updateDateUI();
             renderFoodList();
             renderExerciseList();
             updateExercisePreview();
@@ -985,238 +1182,128 @@
 
         function saveToStorage() {
             if (!appState.currentUser) return;
-            try {
-                appState.history[appState.selectedDate] = {
-                    foods: appState.foods,
-                    exercises: appState.exercises
-                };
-                localStorage.setItem(getUserStorageKey(appState.currentUser, 'profile'), JSON.stringify(appState.profile));
-                localStorage.setItem(getUserStorageKey(appState.currentUser, 'history'), JSON.stringify(appState.history));
-                renderDashboard();
-            } catch (err) {
-                console.error("Gagal menyimpan ke localStorage:", err);
+            appState.history[appState.selectedDate] = {
+                foods: appState.foods,
+                exercises: appState.exercises
+            };
+            localStorage.setItem(getUserStorageKey(appState.currentUser, 'profile'), JSON.stringify(appState.profile));
+            localStorage.setItem(getUserStorageKey(appState.currentUser, 'history'), JSON.stringify(appState.history));
+            saveToCloud();
+            if (typeof window.syncToFirestore === 'function') {
+                window.syncToFirestore(appState.profile, appState.history);
             }
-        }
-
-        function openUserSwitcher(isFirstTime = false) {
-            const overlay = document.getElementById('onboarding-overlay');
-            const closeBtn = document.getElementById('close-onboarding-btn');
-            if (!overlay) return;
-
-            renderSavedUsersList();
-            if (closeBtn) {
-                if (!isFirstTime && appState.currentUser) {
-                    closeBtn.classList.remove('hidden');
-                } else {
-                    closeBtn.classList.add('hidden');
-                }
-            }
-            overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
-            lucide.createIcons();
-        }
-
-        function closeOnboarding() {
-            const overlay = document.getElementById('onboarding-overlay');
-            if (!overlay || !appState.currentUser) return;
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
-        }
-
-        function renderSavedUsersList() {
-            const section = document.getElementById('saved-users-section');
-            const list = document.getElementById('saved-users-list');
-            if (!section || !list) return;
-
-            if (appState.users.length === 0) {
-                section.classList.add('hidden');
-                return;
-            }
-
-            section.classList.remove('hidden');
-            list.innerHTML = appState.users.map(user => {
-                const isActive = user === appState.currentUser;
-                const safeUser = user.replace(/'/g, "\\'");
-                return `
-                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:bg-emerald-50/40'} transition-colors">
-                        <button type="button" onclick="selectUser('${safeUser}')" class="flex-1 text-left flex items-center gap-2 min-w-0 cursor-pointer">
-                            <span class="w-7 h-7 rounded-lg ${isActive ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} text-xs font-bold flex items-center justify-center shrink-0">
-                                ${user.charAt(0).toUpperCase()}
-                            </span>
-                            <span class="text-xs font-semibold text-slate-800 truncate">${user}</span>
-                        </button>
-                        <button type="button" onclick="deleteUser('${safeUser}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0" title="Hapus pengguna">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-                `;
-            }).join('');
-            lucide.createIcons();
-        }
-
-        function selectUser(username) {
-            loadUserData(username);
-            closeOnboarding();
-            showToast(`Masuk sebagai ${username}`);
-        }
-
-        function deleteUser(username) {
-            appState.users = appState.users.filter(u => u !== username);
-            localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.users));
-            localStorage.removeItem(getUserStorageKey(username, 'profile'));
-            localStorage.removeItem(getUserStorageKey(username, 'history'));
-
-            if (appState.currentUser === username) {
-                appState.currentUser = null;
-                localStorage.removeItem(STORAGE_KEY_ACTIVE_USER);
-            }
-            renderSavedUsersList();
-            showToast(`Profil "${username}" dihapus`, 'rose');
-            if (!appState.currentUser && appState.users.length > 0) {
-                loadUserData(appState.users[0]);
-            }
-        }
-
-        function displayTodayDate() {
-            const options = { weekday: 'long', day: 'numeric', month: 'short' };
-            const todayStr = new Date().toLocaleDateString('id-ID', options);
-            document.getElementById('current-date-display').textContent = todayStr;
-        }
-
-        function syncDateUI() {
-            const todayKey = getDateKey();
-            const picker = document.getElementById('history-date-picker');
-            const badge = document.getElementById('selected-date-badge');
-            const goTodayBtn = document.getElementById('btn-go-today');
-            const nextBtn = document.getElementById('next-date-btn');
-            const headerDate = document.getElementById('current-date-display');
-
-            if (picker) {
-                picker.value = appState.selectedDate;
-                picker.max = todayKey;
-            }
-            if (headerDate) {
-                headerDate.textContent = formatFullDate(appState.selectedDate);
-            }
-            if (appState.selectedDate === todayKey) {
-                if (badge) {
-                    badge.textContent = 'Hari Ini';
-                    badge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
-                }
-                if (goTodayBtn) goTodayBtn.classList.add('hidden');
-                if (nextBtn) nextBtn.disabled = true;
-            } else {
-                if (badge) {
-                    badge.textContent = 'Arsip / Riwayat';
-                    badge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700';
-                }
-                if (goTodayBtn) goTodayBtn.classList.remove('hidden');
-                if (nextBtn) nextBtn.disabled = false;
-            }
-        }
-
-        function selectHistoryDate(dateKey) {
-            const todayKey = getDateKey();
-            if (!dateKey || dateKey > todayKey) return;
-            appState.selectedDate = dateKey;
-            const dayData = appState.history[dateKey] || { foods: [], exercises: [] };
-            appState.foods = dayData.foods ? [...dayData.foods] : [];
-            appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
-
-            syncDateUI();
-            renderFoodList();
-            renderExerciseList();
-            updateSummaryUI();
             renderDashboard();
         }
 
-        function changeSelectedDate(deltaDays) {
-            const targetKey = getShiftedDateKey(appState.selectedDate, deltaDays);
-            selectHistoryDate(targetKey);
-        }
-
-        function goToToday() {
-            selectHistoryDate(getDateKey());
-        }
-
         function applyProfileToInputs() {
-            document.getElementById('input-gender').value = appState.profile.gender;
-            document.getElementById('input-age').value = appState.profile.age;
-            document.getElementById('input-height').value = appState.profile.height;
-            document.getElementById('input-weight').value = appState.profile.weight;
-            document.getElementById('input-target-weight').value = appState.profile.targetWeight || appState.profile.weight;
-            document.getElementById('input-activity').value = appState.profile.activity;
-            document.getElementById('input-goal').value = appState.profile.goal;
+            const p = appState.profile;
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el && val !== undefined && val !== null) el.value = val;
+            };
+            setVal('input-gender', p.gender);
+            setVal('input-age', p.age);
+            setVal('input-height', p.height);
+            setVal('input-weight', p.weight);
+            setVal('input-target-weight', p.targetWeight || p.weight);
+            setVal('input-activity', p.activity);
+            setVal('input-goal', p.goal);
+        }
+
+        function recalculateProfile() {
+            const p = appState.profile;
+            const weight = Math.max(30, parseFloat(p.weight) || 64);
+            const height = Math.max(100, parseFloat(p.height) || 169);
+            const age = Math.max(12, parseFloat(p.age) || 22);
+            const activity = parseFloat(p.activity) || 1.375;
+
+            // IMT (Asia Pasifik Kemenkes RI)
+            const heightM = height / 100;
+            const bmi = weight / (heightM * heightM);
+            const bmiEl = document.getElementById('display-bmi');
+            const bmiBadge = document.getElementById('bmi-badge');
+            const bmiRange = document.getElementById('bmi-ideal-range');
+            if (bmiEl) bmiEl.textContent = bmi.toFixed(1);
+
+            if (bmiBadge) {
+                if (bmi < 18.5) {
+                    bmiBadge.textContent = 'Kurus';
+                    bmiBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+                } else if (bmi < 23) {
+                    bmiBadge.textContent = 'Normal / Ideal';
+                    bmiBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                } else if (bmi < 25) {
+                    bmiBadge.textContent = 'Overweight';
+                    bmiBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700';
+                } else {
+                    bmiBadge.textContent = 'Obesitas';
+                    bmiBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                }
+            }
+            if (bmiRange) {
+                const minIdeal = (18.5 * heightM * heightM).toFixed(1);
+                const maxIdeal = (22.9 * heightM * heightM).toFixed(1);
+                bmiRange.textContent = `Standar Asia Pasifik (Kemenkes RI): 18.5 – 22.9 kg/m² · Ideal: ${minIdeal} – ${maxIdeal} kg`;
+            }
+
+            // BMR (Mifflin-St Jeor)
+            let bmr = (10 * weight) + (6.25 * height) - (5 * age);
+            bmr += p.gender === 'female' ? -161 : 5;
+            const tdee = bmr * activity;
+
+            let delta = 0;
+            if (p.goal === 'deficit_fast') delta = -750;
+            else if (p.goal === 'deficit_moderate') delta = -500;
+            else if (p.goal === 'deficit') delta = -350;
+            else if (p.goal === 'surplus') delta = 300;
+
+            const minSafe = Math.max(1200, Math.round(bmr));
+            const targetCalories = Math.max(minSafe, Math.round(tdee + delta));
+
+            const protein = Math.round(weight * 2.0);
+            const fat = Math.round((targetCalories * 0.25) / 9);
+            const carbs = Math.max(0, Math.round((targetCalories - (protein * 4) - (fat * 9)) / 4));
+
+            appState.targets = { calories: targetCalories, protein, carbs, fat };
+
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('display-bmr', Math.round(bmr).toLocaleString('id-ID'));
+            setText('display-tdee', Math.round(tdee).toLocaleString('id-ID'));
+            setText('target-calories', targetCalories.toLocaleString('id-ID'));
+            setText('target-protein', protein);
+            setText('target-carbs', carbs);
+            setText('target-fat', fat);
+
+            // Estimasi target berat badan
+            const targetWeight = parseFloat(p.targetWeight) || weight;
+            const diffBadge = document.getElementById('target-weight-diff-badge');
+            const estText = document.getElementById('target-weight-estimate-text');
+            const weightDiff = targetWeight - weight;
+            if (diffBadge && estText) {
+                if (Math.abs(weightDiff) < 0.2) {
+                    diffBadge.textContent = 'Pemeliharaan';
+                    estText.textContent = 'Berat badan saat ini sudah sama dengan targetmu.';
+                } else {
+                    const actualDelta = targetCalories - tdee;
+                    diffBadge.textContent = `${weightDiff > 0 ? '+' : ''}${weightDiff.toFixed(1)} kg`;
+                    if (actualDelta !== 0 && ((weightDiff > 0 && actualDelta > 0) || (weightDiff < 0 && actualDelta < 0))) {
+                        const daysNeeded = Math.ceil((Math.abs(weightDiff) * 7700) / Math.abs(actualDelta));
+                        const weeks = (daysNeeded / 7).toFixed(1);
+                        estText.textContent = `Perkiraan mencapai ${targetWeight} kg sekitar ${weeks} minggu (${daysNeeded} hari) dengan target kalori saat ini.`;
+                    } else {
+                        estText.textContent = `Sesuaikan tujuan kalori agar selaras dengan target berat badan ${targetWeight} kg.`;
+                    }
+                }
+            }
+
+            updateSummaryUI();
+            updateExercisePreview();
         }
 
         function setupEventListeners() {
-            // Event listener perubahan profil
-            const profileInputs = [
-                'input-gender', 'input-age', 'input-height', 
-                'input-weight', 'input-target-weight', 'input-activity', 'input-goal'
-            ];
-            profileInputs.forEach(id => {
-                document.getElementById(id).addEventListener('input', () => {
-                    appState.profile.gender = document.getElementById('input-gender').value;
-                    appState.profile.age = parseFloat(document.getElementById('input-age').value) || 22;
-                    appState.profile.height = parseFloat(document.getElementById('input-height').value) || 169;
-                    appState.profile.weight = parseFloat(document.getElementById('input-weight').value) || 64;
-                    appState.profile.targetWeight = parseFloat(document.getElementById('input-target-weight').value) || appState.profile.weight;
-                    appState.profile.activity = parseFloat(document.getElementById('input-activity').value) || 1.375;
-                    appState.profile.goal = document.getElementById('input-goal').value;
-
-                    recalculateProfile();
-                    saveToStorage();
-                });
-            });
-
-            // Event listener form tambah makanan manual
-            document.getElementById('food-form').addEventListener('submit', (e) => {
-                e.preventDefault();
-                const category = document.getElementById('food-category').value;
-                const name = document.getElementById('food-name').value.trim();
-                const calories = parseFloat(document.getElementById('food-calories').value) || 0;
-                const protein = parseFloat(document.getElementById('food-protein').value) || 0;
-                const carbs = parseFloat(document.getElementById('food-carbs').value) || 0;
-                const fat = parseFloat(document.getElementById('food-fat').value) || 0;
-
-                if (!name) return;
-
-                addFoodItem({ category, name, calories, protein, carbs, fat });
-                e.target.reset();
-                document.getElementById('food-category').value = category;
-            });
-
-            // Event listener input parser kalimat makanan (real-time preview)
-            const parserInput = document.getElementById('parser-input');
-            if (parserInput) {
-                parserInput.addEventListener('input', () => {
-                    updateParserPreview();
-                });
-            }
-
-            // Event listener kalkulator olahraga
-            const exType = document.getElementById('exercise-type');
-            const exDur = document.getElementById('exercise-duration');
-            const exForm = document.getElementById('exercise-form');
-            if (exType) exType.addEventListener('change', updateExercisePreview);
-            if (exDur) exDur.addEventListener('input', updateExercisePreview);
-            if (exForm) {
-                exForm.addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    addExerciseItem();
-                });
-            }
-
-            // Event listener date picker riwayat
-            const datePicker = document.getElementById('history-date-picker');
-            if (datePicker) {
-                datePicker.addEventListener('change', (e) => {
-                    selectHistoryDate(e.target.value);
-                });
-            }
-
-            // Event listener form onboarding / buat profil baru
             const obForm = document.getElementById('onboarding-form');
             if (obForm) {
                 obForm.addEventListener('submit', (e) => {
@@ -1224,170 +1311,189 @@
                     const username = document.getElementById('ob-username').value.trim();
                     if (!username) return;
 
-                    const newProfile = {
-                        gender: document.getElementById('ob-gender').value,
-                        age: parseFloat(document.getElementById('ob-age').value) || 22,
-                        height: parseFloat(document.getElementById('ob-height').value) || 169,
-                        weight: parseFloat(document.getElementById('ob-weight').value) || 64,
-                        targetWeight: parseFloat(document.getElementById('ob-target-weight').value) || parseFloat(document.getElementById('ob-weight').value) || 64,
-                        activity: parseFloat(document.getElementById('ob-activity').value) || 1.375,
-                        goal: document.getElementById('ob-goal').value
-                    };
-
                     if (!appState.users.includes(username)) {
                         appState.users.push(username);
                         localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.users));
                     }
 
-                    localStorage.setItem(getUserStorageKey(username, 'profile'), JSON.stringify(newProfile));
-                    obForm.reset();
+                    const weight = parseFloat(document.getElementById('ob-weight').value) || 60;
+                    const targetWeightRaw = document.getElementById('ob-target-weight').value;
+
+                    appState.currentUser = username;
+                    appState.profile = {
+                        gender: document.getElementById('ob-gender').value || 'male',
+                        age: parseFloat(document.getElementById('ob-age').value) || 20,
+                        height: parseFloat(document.getElementById('ob-height').value) || 170,
+                        weight,
+                        targetWeight: targetWeightRaw ? parseFloat(targetWeightRaw) : weight,
+                        activity: parseFloat(document.getElementById('ob-activity').value) || 1.375,
+                        goal: document.getElementById('ob-goal').value || 'recomp'
+                    };
+                    appState.selectedDate = getDateKey();
+                    appState.history = {};
+                    appState.foods = [];
+                    appState.exercises = [];
+
+                    localStorage.setItem(STORAGE_KEY_ACTIVE_USER, username);
+                    saveToStorage();
                     loadUserData(username);
                     closeOnboarding();
-                    showToast(`Profil "${username}" berhasil disimpan!`);
+                    showToast(`Profil ${username} berhasil dibuat!`);
+                });
+            }
+
+            // Sinkron perubahan input profil
+            const profileInputIds = [
+                'input-gender', 'input-age', 'input-height',
+                'input-weight', 'input-target-weight', 'input-activity', 'input-goal'
+            ];
+            profileInputIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('change', () => {
+                    appState.profile.gender = document.getElementById('input-gender').value;
+                    appState.profile.age = parseFloat(document.getElementById('input-age').value) || 22;
+                    appState.profile.height = parseFloat(document.getElementById('input-height').value) || 169;
+                    appState.profile.weight = parseFloat(document.getElementById('input-weight').value) || 64;
+                    const tw = document.getElementById('input-target-weight').value;
+                    appState.profile.targetWeight = tw ? parseFloat(tw) : appState.profile.weight;
+                    appState.profile.activity = parseFloat(document.getElementById('input-activity').value) || 1.375;
+                    appState.profile.goal = document.getElementById('input-goal').value;
+                    recalculateProfile();
+                    saveToStorage();
+                });
+            });
+
+            // Form tambah makanan manual
+            const foodForm = document.getElementById('food-form');
+            if (foodForm) {
+                foodForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const category = document.getElementById('food-category').value;
+                    const name = document.getElementById('food-name').value.trim();
+                    const calories = Math.round(parseFloat(document.getElementById('food-calories').value) || 0);
+                    const protein = Number((parseFloat(document.getElementById('food-protein').value) || 0).toFixed(1));
+                    const carbs = Number((parseFloat(document.getElementById('food-carbs').value) || 0).toFixed(1));
+                    const fat = Number((parseFloat(document.getElementById('food-fat').value) || 0).toFixed(1));
+                    if (!name) return;
+
+                    appState.foods.push({
+                        id: Date.now() + Math.random().toString(36).slice(2, 7),
+                        category, name, calories, protein, carbs, fat
+                    });
+
+                    foodForm.reset();
+                    saveToStorage();
+                    renderFoodList();
+                    updateSummaryUI();
+                    showToast(`"${name}" ditambahkan ke ${category}`);
+                });
+            }
+
+            // Form olahraga
+            const exerciseForm = document.getElementById('exercise-form');
+            if (exerciseForm) {
+                exerciseForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    addExerciseItem();
+                });
+            }
+            const exType = document.getElementById('exercise-type');
+            const exDur = document.getElementById('exercise-duration');
+            if (exType) exType.addEventListener('change', updateExercisePreview);
+            if (exDur) exDur.addEventListener('input', updateExercisePreview);
+
+            // Parser input live preview
+            const parserInput = document.getElementById('parser-input');
+            if (parserInput) parserInput.addEventListener('input', updateParserPreview);
+
+            // Date picker riwayat
+            const datePicker = document.getElementById('history-date-picker');
+            if (datePicker) {
+                datePicker.value = appState.selectedDate;
+                datePicker.max = getDateKey();
+                datePicker.addEventListener('change', (e) => {
+                    if (e.target.value) selectHistoryDate(e.target.value);
                 });
             }
         }
 
-        // --- 4. KALKULASI PROFIL, IMT, BMR, TDEE & TARGET ---
-        function recalculateProfile() {
-            const { gender, age, height, weight, activity, goal } = appState.profile;
-            const heightM = height / 100;
+        // --- 5. NAVIGASI TANGGAL, QUICK ADD & PARSER ---
+        function updateDateUI() {
+            const todayKey = getDateKey();
+            const isToday = appState.selectedDate === todayKey;
+            const dateDisplay = document.getElementById('current-date-display');
+            const datePicker = document.getElementById('history-date-picker');
+            const badge = document.getElementById('selected-date-badge');
+            const btnToday = document.getElementById('btn-go-today');
+            const nextBtn = document.getElementById('next-date-btn');
 
-            // IMT (Indeks Massa Tubuh)
-            const bmi = heightM > 0 ? weight / (heightM * heightM) : 0;
-            document.getElementById('display-bmi').textContent = bmi.toFixed(1);
-
-            const bmiBadge = document.getElementById('bmi-badge');
-            const bmiRangeEl = document.getElementById('bmi-ideal-range');
-            const minIdeal = (18.5 * heightM * heightM).toFixed(1);
-            const maxIdeal = (22.9 * heightM * heightM).toFixed(1);
-            bmiRangeEl.textContent = `Rentang ideal (${height} cm): ${minIdeal} – ${maxIdeal} kg (IMT 18.5–22.9)`;
-
-            if (bmi < 18.5) {
-                bmiBadge.textContent = "Kurus (Underweight)";
-                bmiBadge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700";
-            } else if (bmi <= 22.9) {
-                bmiBadge.textContent = "Normal / Ideal";
-                bmiBadge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
-            } else if (bmi <= 24.9) {
-                bmiBadge.textContent = "Batas Atas / Overweight";
-                bmiBadge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700";
-            } else {
-                bmiBadge.textContent = "Obesitas";
-                bmiBadge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700";
+            if (dateDisplay) dateDisplay.textContent = isToday ? 'Hari ini' : formatShortDate(appState.selectedDate);
+            if (datePicker) {
+                datePicker.value = appState.selectedDate;
+                datePicker.max = todayKey;
             }
-
-            // BMR (Mifflin-St Jeor)
-            let bmr = (10 * weight) + (6.25 * height) - (5 * age);
-            bmr += (gender === 'male') ? 5 : -161;
-            const tdee = bmr * activity;
-
-            // Target Kalori berdasarkan Tujuan (dibatasi aman: tidak di bawah BMR atau 1200 kkal)
-            const safeFloor = Math.max(1200, bmr);
-            let targetCal = tdee;
-            if (goal === 'deficit_fast') targetCal = Math.max(safeFloor, tdee - 750);
-            else if (goal === 'deficit_moderate') targetCal = Math.max(safeFloor, tdee - 500);
-            else if (goal === 'deficit') targetCal = Math.max(safeFloor, tdee - 350);
-            else if (goal === 'surplus') targetCal = tdee + 300;
-
-            targetCal = Math.round(targetCal);
-            const targetProtein = Math.round(weight * 2.0);
-            const targetFat = Math.round((targetCal * 0.25) / 9);
-            const targetCarbs = Math.max(0, Math.round((targetCal - (targetProtein * 4) - (targetFat * 9)) / 4));
-
-            appState.targets = {
-                calories: targetCal,
-                protein: targetProtein,
-                carbs: targetCarbs,
-                fat: targetFat
-            };
-
-            document.getElementById('display-bmr').textContent = Math.round(bmr).toLocaleString('id-ID');
-            document.getElementById('display-tdee').textContent = Math.round(tdee).toLocaleString('id-ID');
-            document.getElementById('target-calories').textContent = targetCal.toLocaleString('id-ID');
-            document.getElementById('target-protein').textContent = targetProtein;
-            document.getElementById('target-carbs').textContent = targetCarbs;
-            document.getElementById('target-fat').textContent = targetFat;
-
-            // Hitung estimasi waktu menuju Target Berat Badan
-            const targetWeight = appState.profile.targetWeight || weight;
-            const weightDiff = Number((targetWeight - weight).toFixed(1));
-            const dailyDelta = Math.round(targetCal - tdee); // negatif = defisit, positif = surplus
-            const diffBadge = document.getElementById('target-weight-diff-badge');
-            const estText = document.getElementById('target-weight-estimate-text');
-
-            if (diffBadge && estText) {
-                if (Math.abs(weightDiff) < 0.1) {
-                    diffBadge.textContent = "Tercapai / Stabil";
-                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
-                    estText.textContent = `Berat badan saat ini (${weight} kg) sudah sesuai dengan targetmu. Fokus menjaga pola makan & komposisi tubuh.`;
-                } else if (weightDiff < 0) {
-                    diffBadge.textContent = `${weightDiff} kg`;
-                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
-                    if (dailyDelta < 0) {
-                        const daysNeeded = Math.ceil((Math.abs(weightDiff) * 7700) / Math.abs(dailyDelta));
-                        const weeksNeeded = (daysNeeded / 7).toFixed(1).replace(/\.0$/, '');
-                        const etaDate = new Date();
-                        etaDate.setDate(etaDate.getDate() + daysNeeded);
-                        const etaStr = etaDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-                        estText.innerHTML = `Menuju <b>${targetWeight} kg</b> dengan defisit <b>${Math.abs(dailyDelta)} kkal/hari</b> diperkirakan butuh sekitar <b>${weeksNeeded} minggu</b> (target sekitar <b>${etaStr}</b>).`;
-                    } else {
-                        estText.innerHTML = `Targetmu <b>${targetWeight} kg</b> (${Math.abs(weightDiff)} kg lebih rendah). Pilih tujuan <b>Defisit Ringan/Sedang</b> untuk melihat estimasi waktunya.`;
-                    }
-                } else {
-                    diffBadge.textContent = `+${weightDiff} kg`;
-                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700";
-                    if (dailyDelta > 0) {
-                        const daysNeeded = Math.ceil((weightDiff * 7700) / dailyDelta);
-                        const weeksNeeded = (daysNeeded / 7).toFixed(1).replace(/\.0$/, '');
-                        const etaDate = new Date();
-                        etaDate.setDate(etaDate.getDate() + daysNeeded);
-                        const etaStr = etaDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-                        estText.innerHTML = `Menuju <b>${targetWeight} kg</b> dengan surplus <b>+${dailyDelta} kkal/hari</b> diperkirakan butuh sekitar <b>${weeksNeeded} minggu</b> (target sekitar <b>${etaStr}</b>).`;
-                    } else {
-                        estText.innerHTML = `Targetmu <b>${targetWeight} kg</b> (${weightDiff} kg lebih tinggi). Pilih tujuan <b>Surplus Ringan</b> untuk melihat estimasi waktunya.`;
-                    }
-                }
+            if (badge) {
+                badge.textContent = isToday ? 'Hari Ini' : formatFullDate(appState.selectedDate);
             }
-
-            updateExercisePreview();
-            updateSummaryUI();
+            if (btnToday) btnToday.classList.toggle('hidden', isToday);
+            if (nextBtn) nextBtn.disabled = isToday;
         }
 
-        // --- 5. QUICK ADD & MANAJEMEN MAKANAN ---
+        function selectHistoryDate(dateKey) {
+            appState.selectedDate = dateKey;
+            const dayData = appState.history[dateKey] || { foods: [], exercises: [] };
+            appState.foods = Array.isArray(dayData.foods) ? [...dayData.foods] : [];
+            appState.exercises = Array.isArray(dayData.exercises) ? [...dayData.exercises] : [];
+            updateDateUI();
+            renderFoodList();
+            renderExerciseList();
+            updateSummaryUI();
+            renderDashboard();
+        }
+
+        function changeSelectedDate(deltaDays) {
+            const target = getShiftedDateKey(appState.selectedDate, deltaDays);
+            if (target > getDateKey()) return;
+            selectHistoryDate(target);
+        }
+
+        function goToToday() {
+            selectHistoryDate(getDateKey());
+        }
+
         function renderQuickAddButtons() {
             const grid = document.getElementById('quick-add-grid');
             if (!grid) return;
-
             grid.innerHTML = QUICK_ADD_ITEMS.map((item, idx) => `
-                <button type="button" onclick="quickAddFood(${idx})" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all flex items-center justify-between gap-2 group cursor-pointer">
+                <button type="button" onclick="quickAddFood(${idx})" class="text-left p-3 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors cursor-pointer flex items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <p class="text-xs font-medium text-slate-800 group-hover:text-emerald-800 truncate">${item.name}</p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">${item.calories} kkal · P ${item.protein}g · K ${item.carbs}g · L ${item.fat}g</p>
+                        <p class="text-xs font-semibold text-slate-800 truncate">${item.name}</p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">P ${item.protein}g · K ${item.carbs}g · L ${item.fat}g</p>
                     </div>
-                    <span class="w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-emerald-600 group-hover:text-white text-slate-500 flex items-center justify-center shrink-0 transition-colors">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                    </span>
+                    <span class="text-xs font-bold text-emerald-700 shrink-0">${item.calories} kkal</span>
                 </button>
             `).join('');
-            lucide.createIcons();
         }
 
         function quickAddFood(index) {
             const item = QUICK_ADD_ITEMS[index];
-            const category = document.getElementById('quick-add-category').value;
-            addFoodItem({ category, ...item });
-        }
+            const category = document.getElementById('quick-add-category')?.value || 'Makan Siang';
+            if (!item) return;
 
-        function addFoodItem(food) {
             appState.foods.push({
                 id: Date.now() + Math.random().toString(36).slice(2, 7),
-                ...food
+                category,
+                name: item.name,
+                calories: item.calories,
+                protein: item.protein,
+                carbs: item.carbs,
+                fat: item.fat
             });
             saveToStorage();
             renderFoodList();
             updateSummaryUI();
-            showToast(`"${food.name}" (+${Math.round(food.calories)} kkal) ditambahkan`);
+            showToast(`"${item.name}" ditambahkan ke ${category}`);
         }
 
         function deleteFoodItem(id) {
@@ -1396,105 +1502,66 @@
             saveToStorage();
             renderFoodList();
             updateSummaryUI();
-            if (target) {
-                showToast(`"${target.name}" dihapus`, 'rose');
-            }
+            if (target) showToast(`"${target.name}" dihapus`, 'rose');
         }
 
-        // --- 5B. LOGIKA PARSER KALIMAT MAKANAN OTOMATIS ---
         function fillParserExample(text) {
             const input = document.getElementById('parser-input');
+            if (!input) return;
             input.value = text;
             updateParserPreview();
-            input.focus();
         }
 
         function clearParserInput() {
             const input = document.getElementById('parser-input');
-            input.value = '';
+            if (input) input.value = '';
             currentParsedResults = [];
-            clearFoodImage();
-            updateParserPreview();
+            const container = document.getElementById('parser-preview-container');
+            const submitBtn = document.getElementById('parser-submit-btn');
+            if (container) container.classList.add('hidden');
+            if (submitBtn) submitBtn.disabled = true;
         }
 
         function parseFoodSentence(rawText) {
             if (!rawText || !rawText.trim()) return [];
-
-            // 1. Pecah kalimat berdasarkan koma, titik koma, baris baru, atau kata hubung
-            const segments = rawText
-                .replace(/\b(dan|serta|plus)\b/gi, ',')
-                .replace(/[;+\n]+/g, ',')
-                .split(',')
+            const parts = rawText
+                .split(/,|;|\bdan\b|\+/i)
                 .map(s => s.trim())
-                .filter(s => s.length > 0);
+                .filter(Boolean);
 
-            return segments.map(segment => {
-                const lower = segment.toLowerCase();
-
-                // 2. Deteksi angka porsi (desimal koma/titik atau kata angka sederhana)
+            return parts.map(part => {
+                const lower = part.toLowerCase();
                 let qty = 1;
-                let detectedUnit = '';
-
                 const numMatch = lower.match(/(\d+(?:[.,]\d+)?)/);
                 if (numMatch) {
-                    qty = parseFloat(numMatch[1].replace(',', '.'));
+                    qty = parseFloat(numMatch[1].replace(',', '.')) || 1;
                 } else {
                     for (const [word, val] of Object.entries(NUMBER_WORDS)) {
-                        const wordRegex = new RegExp(`\\b${word}\\b`, 'i');
-                        if (wordRegex.test(lower)) {
+                        if (lower.includes(word)) {
                             qty = val;
                             break;
                         }
                     }
                 }
 
-                // 3. Deteksi satuan umum Indonesia
+                const match = FOOD_DICTIONARY.find(entry =>
+                    entry.keywords.some(kw => lower.includes(kw))
+                );
+
+                if (!match) {
+                    return { matched: false, raw: part };
+                }
+
                 const unitMatch = lower.match(UNIT_REGEX);
-                if (unitMatch) {
-                    detectedUnit = unitMatch[1].toLowerCase();
-                }
-
-                // 4. Cocokkan dengan kamus (prioritaskan keyword terpanjang agar spesifik)
-                let bestMatch = null;
-                let bestKeywordLength = 0;
-
-                for (const item of FOOD_DICTIONARY) {
-                    for (const kw of item.keywords) {
-                        if (lower.includes(kw) && kw.length > bestKeywordLength) {
-                            bestMatch = item;
-                            bestKeywordLength = kw.length;
-                        }
-                    }
-                }
-
-                if (bestMatch) {
-                    // Jika user mengetik dalam gram (misal "dada ayam 150 gram"), hitung proporsional per 100g
-                    let factor = qty;
-                    let displayUnit = detectedUnit || bestMatch.unit;
-                    if ((detectedUnit === 'gram' || detectedUnit === 'gr' || detectedUnit === 'g') && qty >= 15) {
-                        factor = qty / 100;
-                        displayUnit = 'g';
-                    }
-
-                    return {
-                        matched: true,
-                        raw: segment,
-                        name: `${bestMatch.name} (${qty} ${displayUnit})`,
-                        calories: Math.round(bestMatch.calories * factor),
-                        protein: Number((bestMatch.protein * factor).toFixed(1)),
-                        carbs: Number((bestMatch.carbs * factor).toFixed(1)),
-                        fat: Number((bestMatch.fat * factor).toFixed(1))
-                    };
-                }
-
+                const unitLabel = unitMatch ? unitMatch[1] : match.unit;
                 return {
-                    matched: false,
-                    raw: segment,
-                    name: segment,
-                    calories: 0,
-                    protein: 0,
-                    carbs: 0,
-                    fat: 0
+                    matched: true,
+                    raw: part,
+                    name: `${match.name} (${qty} ${unitLabel})`,
+                    calories: Math.round(match.calories * qty),
+                    protein: Number((match.protein * qty).toFixed(1)),
+                    carbs: Number((match.carbs * qty).toFixed(1)),
+                    fat: Number((match.fat * qty).toFixed(1))
                 };
             });
         }
@@ -1725,10 +1792,10 @@
             } catch (err) {
                 console.error("Gagal menganalisis foto:", err);
                 summary.textContent = "Gagal menganalisis foto";
-                list.innerHTML = `<li class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-200">Pastikan API Key Gemini valid (jika dihosting di luar pratinjau Gemini) dan ukuran foto tidak terlalu besar.</li>`;
+                list.innerHTML = `<li class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-200">Pastikan API Key Gemini valid (jika dihosting di luar pratinjau Gemini) dan koneksi internet stabil.</li>`;
                 showToast("Gagal menganalisis foto makanan", "rose");
             } finally {
-                btn.disabled = !selectedFoodImage.base64;
+                btn.disabled = false;
                 btnText.textContent = "Scan Foto AI";
             }
         }
@@ -2253,6 +2320,153 @@
                 setTimeout(() => toast.remove(), 300);
             }, 2400);
         }
+    </script>
+
+    <!-- Firebase SDK: Authentication (Google) & Cloud Firestore Sync -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC3R8ltLze9bV8JsbDVNhUXJmPS7OXEtck",
+            authDomain: "kaloritrackid.firebaseapp.com",
+            projectId: "kaloritrackid",
+            storageBucket: "kaloritrackid.firebasestorage.app",
+            messagingSenderId: "992827491746",
+            appId: "1:992827491746:web:5002bd8e3bee231cca5efb",
+            measurementId: "G-WNN5PL6LV5"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        const fbAuth = getAuth(fbApp);
+        const fbDb = getFirestore(fbApp);
+        const provider = new GoogleAuthProvider();
+
+        let currentCloudUser = null;
+        let unsubscribeSnapshot = null;
+        let isApplyingRemote = false;
+
+        function updateCloudUI(user) {
+            const btnLabel = document.getElementById('cloud-sync-label');
+            const btn = document.getElementById('cloud-sync-btn');
+            const obStatus = document.getElementById('ob-cloud-status');
+            const obBtn = document.getElementById('ob-google-login-btn');
+
+            if (user) {
+                if (btnLabel) btnLabel.textContent = "Cloud Aktif";
+                if (btn) btn.className = "text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer border border-emerald-200";
+                if (obStatus) obStatus.textContent = `Terhubung sebagai ${user.email || user.displayName}. Data tersinkronisasi otomatis.`;
+                if (obBtn) obBtn.innerHTML = `<span>Logout</span>`;
+            } else {
+                if (btnLabel) btnLabel.textContent = "Sinkron Cloud";
+                if (btn) btn.className = "text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer";
+                if (obStatus) obStatus.textContent = "Login dengan Google agar data selalu sama di semua perangkat.";
+                if (obBtn) obBtn.innerHTML = `<span>Login Google</span>`;
+            }
+        }
+
+        window.handleCloudAuthClick = async function() {
+            if (currentCloudUser) {
+                try {
+                    await signOut(fbAuth);
+                    showToast("Berhasil logout dari Cloud", "slate");
+                } catch (err) {
+                    console.error("Gagal logout:", err);
+                }
+            } else {
+                try {
+                    await signInWithPopup(fbAuth, provider);
+                    showToast("Login Google berhasil! Cloud Sync aktif.", "emerald");
+                } catch (err) {
+                    console.error("Gagal login Google:", err);
+                    showToast("Gagal login Google. Pastikan domain sudah diizinkan di Firebase.", "rose");
+                }
+            }
+        };
+
+        window.syncToFirestore = async function(profile, history) {
+            if (!currentCloudUser || isApplyingRemote) return;
+            try {
+                const userDocRef = doc(fbDb, 'users', currentCloudUser.uid, 'data', 'tracker');
+                await setDoc(userDocRef, {
+                    profile,
+                    history,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (err) {
+                console.error("Gagal sinkronisasi ke Firestore:", err);
+            }
+        };
+
+        onAuthStateChanged(fbAuth, async (user) => {
+            currentCloudUser = user;
+            updateCloudUI(user);
+
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+
+            if (!user) return;
+
+            const cloudName = user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna Cloud');
+            const userDocRef = doc(fbDb, 'users', user.uid, 'data', 'tracker');
+
+            try {
+                const snap = await getDoc(userDocRef);
+                if (!snap.exists() && appState.currentUser) {
+                    await setDoc(userDocRef, {
+                        profile: appState.profile,
+                        history: appState.history,
+                        updatedAt: Date.now()
+                    });
+                }
+            } catch (err) {
+                console.error("Gagal memeriksa data cloud:", err);
+            }
+
+            unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
+                if (!docSnap.exists()) return;
+                const data = docSnap.data();
+                isApplyingRemote = true;
+                try {
+                    if (!appState.users.includes(cloudName)) {
+                        appState.users.push(cloudName);
+                        localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.users));
+                    }
+                    appState.currentUser = cloudName;
+                    localStorage.setItem(STORAGE_KEY_ACTIVE_USER, cloudName);
+                    const headerUsername = document.getElementById('header-username');
+                    if (headerUsername) headerUsername.textContent = cloudName;
+
+                    if (data.profile) {
+                        appState.profile = { ...appState.profile, ...data.profile };
+                        localStorage.setItem(getUserStorageKey(cloudName, 'profile'), JSON.stringify(appState.profile));
+                    }
+                    if (data.history) {
+                        appState.history = data.history;
+                        localStorage.setItem(getUserStorageKey(cloudName, 'history'), JSON.stringify(appState.history));
+                    }
+
+                    const dayData = appState.history[appState.selectedDate] || { foods: [], exercises: [] };
+                    appState.foods = dayData.foods ? [...dayData.foods] : [];
+                    appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
+
+                    applyProfileToInputs();
+                    recalculateProfile();
+                    renderFoodList();
+                    renderExerciseList();
+                    updateExercisePreview();
+                    renderDashboard();
+                    closeOnboarding();
+                } finally {
+                    isApplyingRemote = false;
+                }
+            }, (err) => {
+                console.error("Error listener Firestore:", err);
+            });
+        });
     </script>
 </body>
 </html>
