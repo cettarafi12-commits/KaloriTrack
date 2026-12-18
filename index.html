@@ -70,6 +70,10 @@
                     <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
                     <span id="cloud-sync-label" class="hidden sm:inline">Sinkron Cloud</span>
                 </button>
+                <button onclick="openSettingsModal()" class="text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Pengaturan API Key Gemini">
+                    <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">Pengaturan</span>
+                </button>
                 <button onclick="openUserSwitcher()" class="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Ganti pengguna atau buat profil baru">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i>
                     <span id="header-username" class="max-w-[90px] truncate">Profil</span>
@@ -427,22 +431,27 @@
                     </div>
                 </section>
 
-                <!-- Card Quick Add Menu Indonesia -->
+                <!-- Card Quick Add Menu Indonesia (Collapsible) -->
                 <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                    <div onclick="toggleSection('quick-add')" class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 cursor-pointer hover:bg-slate-100/60 transition-colors select-none">
                         <div class="flex items-center gap-2">
                             <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
                             <h2 class="font-semibold text-slate-900 text-sm">Tambah Cepat (Quick Add)</h2>
                         </div>
-                        <select id="quick-add-category" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium focus:border-emerald-500 focus:outline-none">
-                            <option value="Sarapan">Sarapan</option>
-                            <option value="Makan Siang" selected>Makan Siang</option>
-                            <option value="Makan Malam">Makan Malam</option>
-                            <option value="Camilan">Camilan</option>
-                        </select>
+                        <div class="flex items-center gap-2">
+                            <select id="quick-add-category" onclick="event.stopPropagation()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium focus:border-emerald-500 focus:outline-none">
+                                <option value="Sarapan">Sarapan</option>
+                                <option value="Makan Siang" selected>Makan Siang</option>
+                                <option value="Makan Malam">Makan Malam</option>
+                                <option value="Camilan">Camilan</option>
+                            </select>
+                            <i id="chevron-quick-add" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200"></i>
+                        </div>
                     </div>
-                    <div id="quick-add-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <!-- Di-render otomatis via JavaScript -->
+                    <div id="body-quick-add" class="hidden">
+                        <div id="quick-add-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <!-- Di-render otomatis via JavaScript -->
+                        </div>
                     </div>
                 </section>
 
@@ -469,37 +478,6 @@
                                     <option value="Camilan">Camilan</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <!-- Pengaturan API Key Gemini (Opsional untuk GitHub Pages / Hosting Mandiri) -->
-                        <div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] font-semibold text-indigo-800 flex items-center gap-1.5">
-                                    <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-                                    API Key Gemini (Opsional)
-                                </span>
-                                <span id="api-key-status" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Belum diisi</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <input
-                                    type="password"
-                                    id="gemini-api-key-input"
-                                    placeholder="Tempel API Key dari Google AI Studio (AIza...)"
-                                    class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                                >
-                                <button type="button" onclick="toggleApiKeyVisibility()" class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer" title="Tampilkan / Sembunyikan">
-                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button type="button" onclick="saveGeminiApiKey()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium cursor-pointer shrink-0">
-                                    Simpan
-                                </button>
-                                <button type="button" onclick="clearGeminiApiKey()" class="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus API Key">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
-                            <p class="text-[10px] text-slate-500 leading-snug">
-                                Disimpan aman hanya di browser ini (<code class="text-[10px]">localStorage</code>). Kosongkan jika menggunakan pratinjau Gemini langsung.
-                            </p>
                         </div>
 
                         <textarea
@@ -586,13 +564,16 @@
                     </div>
                 </section>
 
-                <!-- Card Form Tambah Makanan Manual -->
+                <!-- Card Form Tambah Makanan Manual (Collapsible) -->
                 <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
-                        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
-                        <h2 class="font-semibold text-slate-900 text-sm">Tambah Makanan Manual</h2>
+                    <div onclick="toggleSection('manual-food')" class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 cursor-pointer hover:bg-slate-100/60 transition-colors select-none">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+                            <h2 class="font-semibold text-slate-900 text-sm">Tambah Makanan Manual</h2>
+                        </div>
+                        <i id="chevron-manual-food" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200"></i>
                     </div>
-                    <form id="food-form" class="p-5 space-y-3.5">
+                    <form id="food-form" class="hidden p-5 space-y-3.5">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Kategori</label>
@@ -635,21 +616,21 @@
                     </form>
                 </section>
 
-                <!-- Card Daftar Makanan Harian -->
+                <!-- Card Daftar / Log Makanan Harian -->
                 <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                         <div class="flex items-center gap-2">
                             <i data-lucide="utensils" class="w-4 h-4 text-emerald-600"></i>
-                            <h2 class="font-semibold text-slate-900 text-sm">Catatan Makanan Harian</h2>
+                            <h2 class="font-semibold text-slate-900 text-sm">Log Makanan Harian</h2>
                         </div>
-                        <span id="food-count-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">0 item</span>
+                        <span id="food-count-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">0 item</span>
                     </div>
                     <div id="food-list-container" class="p-4 space-y-3">
                         <!-- Di-render otomatis via JavaScript -->
                     </div>
                 </section>
 
-                <!-- Card Pelacak Olahraga & Kalori Terbakar (MET) -->
+                <!-- Card Pelacak Olahraga & Kalori Terbakar (MET + Gemini AI) -->
                 <section class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-orange-100 flex items-center justify-between bg-orange-50/60">
                         <div class="flex items-center gap-2">
@@ -659,7 +640,27 @@
                         <span id="exercise-count-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700">0 sesi</span>
                     </div>
                     <div class="p-5 space-y-4">
-                        <form id="exercise-form" class="space-y-3">
+                        <!-- Input Cepat Olahraga dengan Gemini AI -->
+                        <div class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2.5">
+                            <label for="exercise-ai-input" class="text-xs font-medium text-indigo-900 flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                Input Cepat Olahraga (Gemini AI)
+                            </label>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input
+                                    type="text"
+                                    id="exercise-ai-input"
+                                    placeholder="Contoh: main futsal 45 menit, jalan santai 20 menit"
+                                    class="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                >
+                                <button type="button" id="ai-exercise-btn" onclick="analyzeExerciseWithGemini()" class="inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors cursor-pointer shrink-0">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    <span id="ai-exercise-btn-text">Hitung AI</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <form id="exercise-form" class="space-y-3 pt-1 border-t border-slate-100">
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div class="sm:col-span-2">
                                     <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Olahraga</label>
@@ -771,6 +772,59 @@
                 </button>
                 <button onclick="confirmResetDay()" class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium text-sm transition-colors">
                     Ya, Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan (API Key Gemini) -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900 leading-tight">Pengaturan Aplikasi</h3>
+                        <p class="text-[11px] text-slate-500">Konfigurasi API Key Gemini AI</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-indigo-900">API Key Gemini (Opsional)</span>
+                    <span id="api-key-status" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Belum diisi</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input
+                        type="password"
+                        id="gemini-api-key-input"
+                        placeholder="Tempel API Key dari Google AI Studio (AIza...)"
+                        class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    >
+                    <button type="button" onclick="toggleApiKeyVisibility()" class="p-2 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer" title="Tampilkan / Sembunyikan">
+                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="clearGeminiApiKey()" class="p-2 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus API Key">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-snug">
+                    Disimpan aman hanya di browser ini (<code class="text-[10px]">localStorage</code>). Digunakan untuk fitur hitung kalori makanan, scan foto makanan, dan pembaca olahraga otomatis.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeSettingsModal()" class="py-2 px-4 rounded-xl border border-slate-300 text-slate-700 font-medium text-xs hover:bg-slate-50 transition-colors cursor-pointer">
+                    Tutup
+                </button>
+                <button type="button" onclick="saveGeminiApiKey(); closeSettingsModal();" class="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition-colors cursor-pointer">
+                    Simpan Pengaturan
                 </button>
             </div>
         </div>
@@ -1817,6 +1871,114 @@
             input.type = input.type === 'password' ? 'text' : 'password';
         }
 
+        function openSettingsModal() {
+            loadGeminiApiKeyUI();
+            const modal = document.getElementById('settings-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function toggleSection(sectionKey) {
+            const bodyId = sectionKey === 'quick-add' ? 'body-quick-add' : 'food-form';
+            const chevronId = `chevron-${sectionKey}`;
+            const body = document.getElementById(bodyId);
+            const chevron = document.getElementById(chevronId);
+            if (!body) return;
+            const isHidden = body.classList.toggle('hidden');
+            if (chevron) {
+                chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+            }
+        }
+
+        async function analyzeExerciseWithGemini() {
+            const input = document.getElementById('exercise-ai-input');
+            const rawText = (input?.value || "").trim();
+            if (!rawText) {
+                showToast("Ketik aktivitas olahraga yang dilakukan terlebih dahulu", "slate");
+                if (input) input.focus();
+                return;
+            }
+
+            const btn = document.getElementById('ai-exercise-btn');
+            const btnText = document.getElementById('ai-exercise-btn-text');
+            btn.disabled = true;
+            btnText.textContent = "Menghitung...";
+
+            const weight = appState.profile.weight || 64;
+            const apiKey = (localStorage.getItem(STORAGE_KEY_API_KEY) || "").trim();
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `Kamu adalah pelatih kebugaran dan ahli fisiologi olahraga. Pengguna memiliki berat badan ${weight} kg. Uraikan aktivitas olahraga yang ditulis pengguna menjadi daftar terpisah dengan nama aktivitas yang jelas, durasi dalam menit, dan estimasi kalori terbakar (kkal) berdasarkan rumus standar MET * berat badan (kg) * durasi (jam).`;
+            const payload = {
+                contents: [{ parts: [{ text: `Hitung estimasi kalori terbakar untuk berat badan ${weight} kg dari: "${rawText}"` }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                duration: { type: "NUMBER" },
+                                calories: { type: "NUMBER" }
+                            },
+                            propertyOrdering: ["name", "duration", "calories"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const result = await res.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error("Respons AI kosong");
+
+                const parsed = JSON.parse(text);
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error("Format hasil tidak sesuai");
+                }
+
+                parsed.forEach(item => {
+                    appState.exercises.push({
+                        id: Date.now() + Math.random().toString(36).slice(2, 7),
+                        name: item.name || "Olahraga",
+                        duration: Math.max(1, Math.round(Number(item.duration) || 30)),
+                        calories: Math.max(0, Math.round(Number(item.calories) || 0))
+                    });
+                });
+
+                input.value = "";
+                saveToStorage();
+                renderExerciseList();
+                updateSummaryUI();
+                showToast(`${parsed.length} sesi olahraga ditambahkan oleh Gemini AI`, "emerald");
+            } catch (err) {
+                console.error("Gagal menghitung olahraga dengan Gemini AI:", err);
+                showToast("Gagal menghubungi Gemini AI. Cek API Key di Pengaturan.", "rose");
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = "Hitung AI";
+            }
+        }
+
         // --- 5C. LOGIKA PELACAK OLAHRAGA & KALORI TERBAKAR (MET) ---
         function renderExerciseOptions() {
             const select = document.getElementById('exercise-type');
@@ -2075,6 +2237,7 @@
         function renderFoodList() {
             const container = document.getElementById('food-list-container');
             const badge = document.getElementById('food-count-badge');
+            if (!container || !badge) return;
             badge.textContent = `${appState.foods.length} item`;
 
             if (appState.foods.length === 0) {
