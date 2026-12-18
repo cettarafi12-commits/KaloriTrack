@@ -66,13 +66,114 @@
                     <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span id="current-date-display">Hari ini</span>
                 </div>
-                <button onclick="openResetModal()" class="text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5" title="Reset daftar makanan hari ini">
+                <button onclick="openUserSwitcher()" class="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Ganti pengguna atau buat profil baru">
+                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    <span id="header-username" class="max-w-[90px] truncate">Profil</span>
+                </button>
+                <button onclick="openResetModal()" class="text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Reset daftar makanan hari ini">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                     <span class="hidden sm:inline">Reset Hari</span>
                 </button>
             </div>
         </div>
     </header>
+
+    <!-- Halaman Awal / Onboarding & Pilih Pengguna -->
+    <div id="onboarding-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="px-6 py-5 bg-emerald-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                        <i data-lucide="flame" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg leading-tight">Selamat Datang di KaloriTrack ID</h2>
+                        <p class="text-xs text-emerald-100">Pilih profil atau buat akun baru untuk mulai melacak</p>
+                    </div>
+                </div>
+                <button id="close-onboarding-btn" type="button" onclick="closeOnboarding()" class="hidden p-1.5 rounded-lg hover:bg-white/20 text-white transition-colors cursor-pointer" title="Tutup">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <!-- Daftar Pengguna Tersimpan -->
+                <div id="saved-users-section" class="hidden space-y-2.5">
+                    <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pengguna Tersimpan</h3>
+                    <div id="saved-users-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <!-- Di-render otomatis via JS -->
+                    </div>
+                    <div class="border-t border-slate-200 pt-3"></div>
+                </div>
+
+                <!-- Form Buat Profil Baru -->
+                <form id="onboarding-form" class="space-y-4">
+                    <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Buat Profil Baru</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Username / Nama Panggilan</label>
+                        <input type="text" id="ob-username" required placeholder="Contoh: Rafi, Budi, Siti" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kelamin</label>
+                            <select id="ob-gender" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                                <option value="male" selected>Laki-laki</option>
+                                <option value="female">Perempuan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Usia (tahun)</label>
+                            <input type="number" id="ob-age" required min="12" max="100" value="22" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tinggi Badan (cm)</label>
+                            <input type="number" id="ob-height" required min="100" max="250" value="169" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Berat Badan (kg)</label>
+                            <input type="number" id="ob-weight" required min="30" max="250" step="0.5" value="64" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Target Berat Badan (kg) <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="number" id="ob-target-weight" min="30" max="250" step="0.5" value="64" placeholder="Misal: 60" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Aktivitas Harian</label>
+                            <select id="ob-activity" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                                <option value="1.2">Jarang olahraga</option>
+                                <option value="1.375" selected>Aktif ringan (1-2x/mgg)</option>
+                                <option value="1.55">Aktif sedang (3-4x/mgg)</option>
+                                <option value="1.725">Sangat aktif (5-6x/mgg)</option>
+                                <option value="1.9">Ekstra aktif</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tujuan Utama</label>
+                            <select id="ob-goal" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                                <option value="deficit_fast">Defisit Cepat (-750)</option>
+                                <option value="deficit_moderate">Defisit Sedang (-500)</option>
+                                <option value="deficit">Defisit Ringan (-350)</option>
+                                <option value="recomp" selected>Pemeliharaan / Rekomposisi</option>
+                                <option value="surplus">Surplus Ringan (+300)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm py-3 rounded-xl transition-colors shadow-sm cursor-pointer">
+                        Simpan Profil & Mulai Lacak
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <!-- Main Container -->
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 w-full">
@@ -146,6 +247,12 @@
                             </div>
                         </div>
 
+                        <!-- Baris 2B: Target Berat Badan -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1.5">Target Berat Badan (kg) <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                            <input type="number" id="input-target-weight" value="64" min="30" max="250" step="0.5" placeholder="Misal: 60" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                        </div>
+
                         <!-- Baris 3: Tingkat Aktivitas -->
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Tingkat Aktivitas Harian</label>
@@ -162,6 +269,7 @@
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Tujuan Utama</label>
                             <select id="input-goal" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                                <option value="deficit_fast">Defisit Cepat (-750 kkal/hari · maks. aman ~0.7 kg/minggu)</option>
                                 <option value="deficit_moderate">Defisit Sedang (-500 kkal/hari · aman ~0.5 kg/minggu)</option>
                                 <option value="deficit">Defisit Ringan (-350 kkal/hari)</option>
                                 <option value="recomp" selected>Pemeliharaan / Perbaiki Komposisi Tubuh</option>
@@ -201,6 +309,20 @@
                                 <span id="display-tdee" class="text-base font-bold text-slate-800">2.184</span>
                                 <span class="text-[11px] text-slate-500">kkal</span>
                             </div>
+                        </div>
+
+                        <!-- Estimasi Target Berat Badan -->
+                        <div id="target-weight-summary" class="bg-indigo-50/70 rounded-xl p-3.5 border border-indigo-200/70">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-medium text-indigo-800 flex items-center gap-1.5">
+                                    <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                                    Estimasi Target BB
+                                </span>
+                                <span id="target-weight-diff-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Pemeliharaan</span>
+                            </div>
+                            <p id="target-weight-estimate-text" class="text-xs text-slate-700 leading-relaxed">
+                                Berat badan saat ini sudah sama dengan targetmu.
+                            </p>
                         </div>
                     </div>
                 </section>
@@ -327,12 +449,74 @@
                             </div>
                         </div>
 
+                        <!-- Pengaturan API Key Gemini (Opsional untuk GitHub Pages / Hosting Mandiri) -->
+                        <div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-indigo-800 flex items-center gap-1.5">
+                                    <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                                    API Key Gemini (Opsional)
+                                </span>
+                                <span id="api-key-status" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Belum diisi</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input
+                                    type="password"
+                                    id="gemini-api-key-input"
+                                    placeholder="Tempel API Key dari Google AI Studio (AIza...)"
+                                    class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                >
+                                <button type="button" onclick="toggleApiKeyVisibility()" class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer" title="Tampilkan / Sembunyikan">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="saveGeminiApiKey()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium cursor-pointer shrink-0">
+                                    Simpan
+                                </button>
+                                <button type="button" onclick="clearGeminiApiKey()" class="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus API Key">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-slate-500 leading-snug">
+                                Disimpan aman hanya di browser ini (<code class="text-[10px]">localStorage</code>). Kosongkan jika menggunakan pratinjau Gemini langsung.
+                            </p>
+                        </div>
+
                         <textarea
                             id="parser-input"
                             rows="2"
                             placeholder="Contoh: nasi putih 1,5 centong, telur dadar 1, tempe goreng 2, teh manis 1 gelas"
                             class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 resize-none"
                         ></textarea>
+
+                        <!-- Upload / Foto Makanan untuk Analisis Gemini Vision -->
+                        <div class="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/30 p-3 space-y-2.5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 text-xs font-medium text-indigo-800">
+                                    <i data-lucide="camera" class="w-4 h-4"></i>
+                                    <span>Atau foto makanan langsung (Gemini Vision AI)</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="file" id="food-image-input" accept="image/*" capture="environment" class="hidden" onchange="handleFoodImageSelect(event)">
+                                    <label for="food-image-input" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors">
+                                        <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                                        Pilih / Foto Makanan
+                                    </label>
+                                    <button type="button" id="ai-scan-photo-btn" onclick="analyzeFoodPhotoWithGemini()" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer transition-colors">
+                                        <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i>
+                                        <span id="ai-scan-photo-btn-text">Scan Foto AI</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="food-image-preview-wrap" class="hidden items-center gap-3 bg-white p-2 rounded-lg border border-indigo-100">
+                                <img id="food-image-preview" src="" alt="Preview makanan" class="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0">
+                                <div class="flex-1 min-w-0">
+                                    <p id="food-image-name" class="text-xs font-medium text-slate-800 truncate">foto-makanan.jpg</p>
+                                    <p class="text-[11px] text-slate-500">Siap dianalisis oleh Gemini AI. Kamu bisa tambahkan catatan porsi di kotak teks di atas jika perlu.</p>
+                                </div>
+                                <button type="button" onclick="clearFoodImage()" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus foto">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
 
                         <!-- Chip Contoh Klik Cepat -->
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -654,11 +838,14 @@
             "Camilan": "coffee"
         };
 
-        // --- 2. STATE APLIKASI & LOCALSTORAGE ---
-        const STORAGE_KEY_PROFILE = 'kaloritrack_profile_v1';
-        const STORAGE_KEY_FOODS = 'kaloritrack_foods_v1';
-        const STORAGE_KEY_EXERCISES = 'kaloritrack_exercises_v1';
-        const STORAGE_KEY_HISTORY = 'kaloritrack_history_v1';
+        // --- 2. STATE APLIKASI & LOCALSTORAGE (MULTI-USER) ---
+        const STORAGE_KEY_USERS = 'kaloritrack_users_v1';
+        const STORAGE_KEY_ACTIVE_USER = 'kaloritrack_active_user_v1';
+        const STORAGE_KEY_API_KEY = 'kaloritrack_gemini_api_key_v1';
+        function getUserStorageKey(username, type) {
+            const safeName = encodeURIComponent(username.trim().toLowerCase());
+            return `kaloritrack_u_${safeName}_${type}_v1`;
+        }
 
         function getDateKey(dateObj = new Date()) {
             const y = dateObj.getFullYear();
@@ -701,11 +888,14 @@
         ];
 
         let appState = {
+            currentUser: null,
+            users: [],
             profile: {
                 gender: 'male',
                 age: 22,
                 height: 169,
                 weight: 64,
+                targetWeight: 64,
                 activity: 1.375,
                 goal: 'recomp'
             },
@@ -725,105 +915,169 @@
         // --- 3. INISIALISASI ---
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
-            loadFromStorage();
-            syncDateUI();
-            applyProfileToInputs();
+            initUsers();
+            loadGeminiApiKeyUI();
             renderQuickAddButtons();
             renderExerciseOptions();
+            setupEventListeners();
+
+            if (!appState.currentUser) {
+                openUserSwitcher(true);
+            } else {
+                loadUserData(appState.currentUser);
+            }
+        });
+
+        function initUsers() {
+            try {
+                const savedUsers = localStorage.getItem(STORAGE_KEY_USERS);
+                appState.users = savedUsers ? JSON.parse(savedUsers) : [];
+                const activeUser = localStorage.getItem(STORAGE_KEY_ACTIVE_USER);
+                if (activeUser && appState.users.includes(activeUser)) {
+                    appState.currentUser = activeUser;
+                } else {
+                    appState.currentUser = null;
+                }
+            } catch (err) {
+                console.error("Gagal membaca daftar pengguna:", err);
+                appState.users = [];
+                appState.currentUser = null;
+            }
+        }
+
+        function loadUserData(username) {
+            appState.currentUser = username;
+            localStorage.setItem(STORAGE_KEY_ACTIVE_USER, username);
+
+            const headerUsername = document.getElementById('header-username');
+            if (headerUsername) headerUsername.textContent = username;
+
+            const todayKey = getDateKey();
+            try {
+                const savedProfile = localStorage.getItem(getUserStorageKey(username, 'profile'));
+                const savedHistory = localStorage.getItem(getUserStorageKey(username, 'history'));
+
+                if (savedProfile) {
+                    appState.profile = { ...appState.profile, ...JSON.parse(savedProfile) };
+                }
+                appState.history = savedHistory ? JSON.parse(savedHistory) : {};
+            } catch (err) {
+                console.error("Gagal membaca data pengguna:", err);
+                appState.history = {};
+            }
+
+            appState.selectedDate = todayKey;
+            const dayData = appState.history[todayKey] || { foods: [], exercises: [] };
+            appState.foods = dayData.foods ? [...dayData.foods] : [];
+            appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
+
+            syncDateUI();
+            applyProfileToInputs();
             recalculateProfile();
             renderFoodList();
             renderExerciseList();
             updateExercisePreview();
             renderDashboard();
-            setupEventListeners();
-        });
-
-        function displayTodayDate() {
-            const options = { weekday: 'long', day: 'numeric', month: 'short' };
-            const todayStr = new Date().toLocaleDateString('id-ID', options);
-            document.getElementById('current-date-display').textContent = todayStr;
-        }
-
-        function loadFromStorage() {
-            try {
-                const todayKey = getDateKey();
-                const yesterdayKey = getShiftedDateKey(todayKey, -1);
-
-                const savedProfile = localStorage.getItem(STORAGE_KEY_PROFILE);
-                const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
-                const savedFoods = localStorage.getItem(STORAGE_KEY_FOODS);
-                const savedExercises = localStorage.getItem(STORAGE_KEY_EXERCISES);
-
-                if (savedProfile) {
-                    appState.profile = { ...appState.profile, ...JSON.parse(savedProfile) };
-                }
-
-                if (savedHistory) {
-                    appState.history = JSON.parse(savedHistory);
-                } else {
-                    // Migrasi data lama atau isi catatan kemarin sebagai riwayat awal
-                    const yesterdayFoods = savedFoods ? JSON.parse(savedFoods) : [
-                        {
-                            id: 'default-dominos-pizza',
-                            category: 'Sarapan',
-                            name: "Domino's Pizza Keju Medium (3-4 slice)",
-                            calories: 770,
-                            protein: 31.5,
-                            carbs: 91,
-                            fat: 30.8
-                        },
-                        {
-                            id: 'default-nasi-bungkus',
-                            category: 'Makan Siang',
-                            name: "Nasi Bungkus (Mendoan, Orek, Bihun, Kangkung, Kerupuk, Sambal)",
-                            calories: 640,
-                            protein: 17.7,
-                            carbs: 89,
-                            fat: 22.3
-                        },
-                        {
-                            id: 'default-bakmi-jawa',
-                            category: 'Makan Malam',
-                            name: "Bakmi Jawa + Teh Tawar Panas",
-                            calories: 420,
-                            protein: 16,
-                            carbs: 56,
-                            fat: 14
-                        }
-                    ];
-                    const yesterdayExercises = savedExercises ? JSON.parse(savedExercises) : [];
-
-                    appState.history = {
-                        [yesterdayKey]: {
-                            foods: yesterdayFoods,
-                            exercises: yesterdayExercises
-                        }
-                    };
-                }
-
-                appState.selectedDate = todayKey;
-                const dayData = appState.history[todayKey] || { foods: [], exercises: [] };
-                appState.foods = dayData.foods || [];
-                appState.exercises = dayData.exercises || [];
-            } catch (err) {
-                console.error("Gagal membaca localStorage:", err);
-            }
         }
 
         function saveToStorage() {
+            if (!appState.currentUser) return;
             try {
                 appState.history[appState.selectedDate] = {
                     foods: appState.foods,
                     exercises: appState.exercises
                 };
-                localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(appState.profile));
-                localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(appState.history));
-                localStorage.setItem(STORAGE_KEY_FOODS, JSON.stringify(appState.foods));
-                localStorage.setItem(STORAGE_KEY_EXERCISES, JSON.stringify(appState.exercises));
+                localStorage.setItem(getUserStorageKey(appState.currentUser, 'profile'), JSON.stringify(appState.profile));
+                localStorage.setItem(getUserStorageKey(appState.currentUser, 'history'), JSON.stringify(appState.history));
                 renderDashboard();
             } catch (err) {
                 console.error("Gagal menyimpan ke localStorage:", err);
             }
+        }
+
+        function openUserSwitcher(isFirstTime = false) {
+            const overlay = document.getElementById('onboarding-overlay');
+            const closeBtn = document.getElementById('close-onboarding-btn');
+            if (!overlay) return;
+
+            renderSavedUsersList();
+            if (closeBtn) {
+                if (!isFirstTime && appState.currentUser) {
+                    closeBtn.classList.remove('hidden');
+                } else {
+                    closeBtn.classList.add('hidden');
+                }
+            }
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeOnboarding() {
+            const overlay = document.getElementById('onboarding-overlay');
+            if (!overlay || !appState.currentUser) return;
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function renderSavedUsersList() {
+            const section = document.getElementById('saved-users-section');
+            const list = document.getElementById('saved-users-list');
+            if (!section || !list) return;
+
+            if (appState.users.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            list.innerHTML = appState.users.map(user => {
+                const isActive = user === appState.currentUser;
+                const safeUser = user.replace(/'/g, "\\'");
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:bg-emerald-50/40'} transition-colors">
+                        <button type="button" onclick="selectUser('${safeUser}')" class="flex-1 text-left flex items-center gap-2 min-w-0 cursor-pointer">
+                            <span class="w-7 h-7 rounded-lg ${isActive ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} text-xs font-bold flex items-center justify-center shrink-0">
+                                ${user.charAt(0).toUpperCase()}
+                            </span>
+                            <span class="text-xs font-semibold text-slate-800 truncate">${user}</span>
+                        </button>
+                        <button type="button" onclick="deleteUser('${safeUser}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0" title="Hapus pengguna">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function selectUser(username) {
+            loadUserData(username);
+            closeOnboarding();
+            showToast(`Masuk sebagai ${username}`);
+        }
+
+        function deleteUser(username) {
+            appState.users = appState.users.filter(u => u !== username);
+            localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.users));
+            localStorage.removeItem(getUserStorageKey(username, 'profile'));
+            localStorage.removeItem(getUserStorageKey(username, 'history'));
+
+            if (appState.currentUser === username) {
+                appState.currentUser = null;
+                localStorage.removeItem(STORAGE_KEY_ACTIVE_USER);
+            }
+            renderSavedUsersList();
+            showToast(`Profil "${username}" dihapus`, 'rose');
+            if (!appState.currentUser && appState.users.length > 0) {
+                loadUserData(appState.users[0]);
+            }
+        }
+
+        function displayTodayDate() {
+            const options = { weekday: 'long', day: 'numeric', month: 'short' };
+            const todayStr = new Date().toLocaleDateString('id-ID', options);
+            document.getElementById('current-date-display').textContent = todayStr;
         }
 
         function syncDateUI() {
@@ -887,6 +1141,7 @@
             document.getElementById('input-age').value = appState.profile.age;
             document.getElementById('input-height').value = appState.profile.height;
             document.getElementById('input-weight').value = appState.profile.weight;
+            document.getElementById('input-target-weight').value = appState.profile.targetWeight || appState.profile.weight;
             document.getElementById('input-activity').value = appState.profile.activity;
             document.getElementById('input-goal').value = appState.profile.goal;
         }
@@ -895,7 +1150,7 @@
             // Event listener perubahan profil
             const profileInputs = [
                 'input-gender', 'input-age', 'input-height', 
-                'input-weight', 'input-activity', 'input-goal'
+                'input-weight', 'input-target-weight', 'input-activity', 'input-goal'
             ];
             profileInputs.forEach(id => {
                 document.getElementById(id).addEventListener('input', () => {
@@ -903,6 +1158,7 @@
                     appState.profile.age = parseFloat(document.getElementById('input-age').value) || 22;
                     appState.profile.height = parseFloat(document.getElementById('input-height').value) || 169;
                     appState.profile.weight = parseFloat(document.getElementById('input-weight').value) || 64;
+                    appState.profile.targetWeight = parseFloat(document.getElementById('input-target-weight').value) || appState.profile.weight;
                     appState.profile.activity = parseFloat(document.getElementById('input-activity').value) || 1.375;
                     appState.profile.goal = document.getElementById('input-goal').value;
 
@@ -956,6 +1212,37 @@
                     selectHistoryDate(e.target.value);
                 });
             }
+
+            // Event listener form onboarding / buat profil baru
+            const obForm = document.getElementById('onboarding-form');
+            if (obForm) {
+                obForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const username = document.getElementById('ob-username').value.trim();
+                    if (!username) return;
+
+                    const newProfile = {
+                        gender: document.getElementById('ob-gender').value,
+                        age: parseFloat(document.getElementById('ob-age').value) || 22,
+                        height: parseFloat(document.getElementById('ob-height').value) || 169,
+                        weight: parseFloat(document.getElementById('ob-weight').value) || 64,
+                        targetWeight: parseFloat(document.getElementById('ob-target-weight').value) || parseFloat(document.getElementById('ob-weight').value) || 64,
+                        activity: parseFloat(document.getElementById('ob-activity').value) || 1.375,
+                        goal: document.getElementById('ob-goal').value
+                    };
+
+                    if (!appState.users.includes(username)) {
+                        appState.users.push(username);
+                        localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.users));
+                    }
+
+                    localStorage.setItem(getUserStorageKey(username, 'profile'), JSON.stringify(newProfile));
+                    obForm.reset();
+                    loadUserData(username);
+                    closeOnboarding();
+                    showToast(`Profil "${username}" berhasil disimpan!`);
+                });
+            }
         }
 
         // --- 4. KALKULASI PROFIL, IMT, BMR, TDEE & TARGET ---
@@ -995,7 +1282,8 @@
             // Target Kalori berdasarkan Tujuan (dibatasi aman: tidak di bawah BMR atau 1200 kkal)
             const safeFloor = Math.max(1200, bmr);
             let targetCal = tdee;
-            if (goal === 'deficit_moderate') targetCal = Math.max(safeFloor, tdee - 500);
+            if (goal === 'deficit_fast') targetCal = Math.max(safeFloor, tdee - 750);
+            else if (goal === 'deficit_moderate') targetCal = Math.max(safeFloor, tdee - 500);
             else if (goal === 'deficit') targetCal = Math.max(safeFloor, tdee - 350);
             else if (goal === 'surplus') targetCal = tdee + 300;
 
@@ -1017,6 +1305,47 @@
             document.getElementById('target-protein').textContent = targetProtein;
             document.getElementById('target-carbs').textContent = targetCarbs;
             document.getElementById('target-fat').textContent = targetFat;
+
+            // Hitung estimasi waktu menuju Target Berat Badan
+            const targetWeight = appState.profile.targetWeight || weight;
+            const weightDiff = Number((targetWeight - weight).toFixed(1));
+            const dailyDelta = Math.round(targetCal - tdee); // negatif = defisit, positif = surplus
+            const diffBadge = document.getElementById('target-weight-diff-badge');
+            const estText = document.getElementById('target-weight-estimate-text');
+
+            if (diffBadge && estText) {
+                if (Math.abs(weightDiff) < 0.1) {
+                    diffBadge.textContent = "Tercapai / Stabil";
+                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+                    estText.textContent = `Berat badan saat ini (${weight} kg) sudah sesuai dengan targetmu. Fokus menjaga pola makan & komposisi tubuh.`;
+                } else if (weightDiff < 0) {
+                    diffBadge.textContent = `${weightDiff} kg`;
+                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
+                    if (dailyDelta < 0) {
+                        const daysNeeded = Math.ceil((Math.abs(weightDiff) * 7700) / Math.abs(dailyDelta));
+                        const weeksNeeded = (daysNeeded / 7).toFixed(1).replace(/\.0$/, '');
+                        const etaDate = new Date();
+                        etaDate.setDate(etaDate.getDate() + daysNeeded);
+                        const etaStr = etaDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+                        estText.innerHTML = `Menuju <b>${targetWeight} kg</b> dengan defisit <b>${Math.abs(dailyDelta)} kkal/hari</b> diperkirakan butuh sekitar <b>${weeksNeeded} minggu</b> (target sekitar <b>${etaStr}</b>).`;
+                    } else {
+                        estText.innerHTML = `Targetmu <b>${targetWeight} kg</b> (${Math.abs(weightDiff)} kg lebih rendah). Pilih tujuan <b>Defisit Ringan/Sedang</b> untuk melihat estimasi waktunya.`;
+                    }
+                } else {
+                    diffBadge.textContent = `+${weightDiff} kg`;
+                    diffBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700";
+                    if (dailyDelta > 0) {
+                        const daysNeeded = Math.ceil((weightDiff * 7700) / dailyDelta);
+                        const weeksNeeded = (daysNeeded / 7).toFixed(1).replace(/\.0$/, '');
+                        const etaDate = new Date();
+                        etaDate.setDate(etaDate.getDate() + daysNeeded);
+                        const etaStr = etaDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+                        estText.innerHTML = `Menuju <b>${targetWeight} kg</b> dengan surplus <b>+${dailyDelta} kkal/hari</b> diperkirakan butuh sekitar <b>${weeksNeeded} minggu</b> (target sekitar <b>${etaStr}</b>).`;
+                    } else {
+                        estText.innerHTML = `Targetmu <b>${targetWeight} kg</b> (${weightDiff} kg lebih tinggi). Pilih tujuan <b>Surplus Ringan</b> untuk melihat estimasi waktunya.`;
+                    }
+                }
+            }
 
             updateExercisePreview();
             updateSummaryUI();
@@ -1081,6 +1410,7 @@
             const input = document.getElementById('parser-input');
             input.value = '';
             currentParsedResults = [];
+            clearFoodImage();
             updateParserPreview();
         }
 
@@ -1230,6 +1560,176 @@
         }
 
         // --- 5B-2. INTEGRASI GEMINI AI UNTUK ESTIMASI KALORI OTOMATIS ---
+        let selectedFoodImage = { base64: null, mimeType: null };
+
+        function handleFoodImageSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                const base64Data = dataUrl.split(',')[1];
+                selectedFoodImage = {
+                    base64: base64Data,
+                    mimeType: file.type || 'image/jpeg'
+                };
+
+                const previewWrap = document.getElementById('food-image-preview-wrap');
+                const previewImg = document.getElementById('food-image-preview');
+                const nameEl = document.getElementById('food-image-name');
+                const scanBtn = document.getElementById('ai-scan-photo-btn');
+
+                if (previewImg) previewImg.src = dataUrl;
+                if (nameEl) nameEl.textContent = file.name;
+                if (previewWrap) {
+                    previewWrap.classList.remove('hidden');
+                    previewWrap.classList.add('flex');
+                }
+                if (scanBtn) scanBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearFoodImage() {
+            selectedFoodImage = { base64: null, mimeType: null };
+            const input = document.getElementById('food-image-input');
+            const previewWrap = document.getElementById('food-image-preview-wrap');
+            const previewImg = document.getElementById('food-image-preview');
+            const scanBtn = document.getElementById('ai-scan-photo-btn');
+
+            if (input) input.value = '';
+            if (previewImg) previewImg.src = '';
+            if (previewWrap) {
+                previewWrap.classList.add('hidden');
+                previewWrap.classList.remove('flex');
+            }
+            if (scanBtn) scanBtn.disabled = true;
+        }
+
+        async function analyzeFoodPhotoWithGemini() {
+            if (!selectedFoodImage.base64) {
+                showToast("Pilih atau foto makanan terlebih dahulu", "slate");
+                return;
+            }
+
+            const notes = (document.getElementById('parser-input')?.value || "").trim();
+            const btn = document.getElementById('ai-scan-photo-btn');
+            const btnText = document.getElementById('ai-scan-photo-btn-text');
+            const container = document.getElementById('parser-preview-container');
+            const list = document.getElementById('parser-preview-list');
+            const summary = document.getElementById('parser-preview-summary');
+            const submitBtn = document.getElementById('parser-submit-btn');
+
+            btn.disabled = true;
+            btnText.textContent = "Memindai...";
+            container.classList.remove('hidden');
+            summary.textContent = "Gemini AI sedang menganalisis foto...";
+            list.innerHTML = `<li class="text-xs text-indigo-700 bg-indigo-50/70 rounded-lg px-3 py-2 border border-indigo-100 animate-pulse">Mengenali makanan, porsi, kalori, dan makronutrisi dari foto...</li>`;
+
+            const apiKey = (localStorage.getItem(STORAGE_KEY_API_KEY) || "").trim();
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = "Kamu adalah ahli gizi Indonesia. Analisis foto makanan yang diberikan pengguna dan uraikan setiap item makanan yang terlihat menjadi daftar terpisah dengan estimasi kalori (kkal), protein (gram), karbohidrat (gram), dan lemak (gram) yang realistis sesuai porsi standar Indonesia.";
+            const userText = notes
+                ? `Identifikasi semua makanan dan estimasi kalori serta makronutrisinya dari foto ini. Catatan tambahan pengguna: "${notes}"`
+                : "Identifikasi semua makanan dan estimasi kalori serta makronutrisinya dari foto ini.";
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: userText },
+                        {
+                            inlineData: {
+                                mimeType: selectedFoodImage.mimeType,
+                                data: selectedFoodImage.base64
+                            }
+                        }
+                    ]
+                }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                calories: { type: "NUMBER" },
+                                protein: { type: "NUMBER" },
+                                carbs: { type: "NUMBER" },
+                                fat: { type: "NUMBER" }
+                            },
+                            propertyOrdering: ["name", "calories", "protein", "carbs", "fat"]
+                        }
+                    }
+                }
+            };
+
+            const fetchWithRetry = async (retries = 3, delay = 1000) => {
+                for (let i = 0; i < retries; i++) {
+                    try {
+                        const res = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return await res.json();
+                    } catch (err) {
+                        if (i === retries - 1) throw err;
+                        await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
+                    }
+                }
+            };
+
+            try {
+                const result = await fetchWithRetry();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error("Respons AI kosong");
+
+                const parsed = JSON.parse(text);
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error("Format hasil tidak sesuai");
+                }
+
+                currentParsedResults = parsed.map(item => ({
+                    matched: true,
+                    raw: item.name || "Makanan dari Foto",
+                    name: item.name || "Makanan",
+                    calories: Math.round(Number(item.calories) || 0),
+                    protein: Number((Number(item.protein) || 0).toFixed(1)),
+                    carbs: Number((Number(item.carbs) || 0).toFixed(1)),
+                    fat: Number((Number(item.fat) || 0).toFixed(1))
+                }));
+
+                const totalCal = currentParsedResults.reduce((sum, i) => sum + i.calories, 0);
+                summary.textContent = `${currentParsedResults.length} item (Foto AI) · ~${totalCal} kkal`;
+                submitBtn.disabled = false;
+
+                list.innerHTML = currentParsedResults.map(item => `
+                    <li class="flex items-center justify-between gap-2 text-xs bg-white rounded-lg px-2.5 py-1.5 border border-indigo-200/80">
+                        <div class="min-w-0">
+                            <span class="font-medium text-slate-800 block truncate">${item.name}</span>
+                            <span class="text-[10px] text-slate-500">P ${item.protein}g · K ${item.carbs}g · L ${item.fat}g</span>
+                        </div>
+                        <span class="text-indigo-700 font-semibold shrink-0">${item.calories} kkal</span>
+                    </li>
+                `).join('');
+                showToast("Foto makanan berhasil dianalisis oleh Gemini AI", "emerald");
+            } catch (err) {
+                console.error("Gagal menganalisis foto:", err);
+                summary.textContent = "Gagal menganalisis foto";
+                list.innerHTML = `<li class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-200">Pastikan API Key Gemini valid (jika dihosting di luar pratinjau Gemini) dan ukuran foto tidak terlalu besar.</li>`;
+                showToast("Gagal menganalisis foto makanan", "rose");
+            } finally {
+                btn.disabled = !selectedFoodImage.base64;
+                btnText.textContent = "Scan Foto AI";
+            }
+        }
+
         async function analyzeFoodWithGemini() {
             const input = document.getElementById('parser-input');
             const rawText = input.value.trim();
@@ -1252,7 +1752,7 @@
             summary.textContent = "Gemini AI sedang menghitung...";
             list.innerHTML = `<li class="text-xs text-indigo-700 bg-indigo-50/70 rounded-lg px-3 py-2 border border-indigo-100 animate-pulse">Menguraikan porsi, kalori, dan makronutrisi...</li>`;
 
-            const apiKey = "";
+            const apiKey = (localStorage.getItem(STORAGE_KEY_API_KEY) || "").trim();
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
             const systemPrompt = "Kamu adalah ahli gizi Indonesia. Uraikan teks makanan dan porsi yang ditulis pengguna menjadi daftar item makanan terpisah dengan estimasi kalori (kkal), protein (gram), karbohidrat (gram), dan lemak (gram) yang realistis sesuai porsi standar Indonesia.";
@@ -1300,27 +1800,27 @@
                 const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!text) throw new Error("Respons AI kosong");
 
-                const parsedArray = JSON.parse(text);
-                if (!Array.isArray(parsedArray) || parsedArray.length === 0) {
-                    throw new Error("Tidak ada item makanan yang terdeteksi");
+                const parsed = JSON.parse(text);
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error("Format hasil tidak sesuai");
                 }
 
-                currentParsedResults = parsedArray.map(item => ({
+                currentParsedResults = parsed.map(item => ({
                     matched: true,
-                    raw: item.name,
-                    name: item.name,
+                    raw: item.name || rawText,
+                    name: item.name || "Makanan",
                     calories: Math.round(Number(item.calories) || 0),
                     protein: Number((Number(item.protein) || 0).toFixed(1)),
                     carbs: Number((Number(item.carbs) || 0).toFixed(1)),
                     fat: Number((Number(item.fat) || 0).toFixed(1))
                 }));
 
-                const totalCal = currentParsedResults.reduce((s, i) => s + i.calories, 0);
+                const totalCal = currentParsedResults.reduce((sum, i) => sum + i.calories, 0);
                 summary.textContent = `${currentParsedResults.length} item (Gemini AI) · ~${totalCal} kkal`;
                 submitBtn.disabled = false;
 
                 list.innerHTML = currentParsedResults.map(item => `
-                    <li class="flex items-center justify-between gap-2 text-xs bg-white rounded-lg px-2.5 py-2 border border-indigo-200/80">
+                    <li class="flex items-center justify-between gap-2 text-xs bg-white rounded-lg px-2.5 py-1.5 border border-indigo-200/80">
                         <div class="min-w-0">
                             <span class="font-medium text-slate-800 block truncate">${item.name}</span>
                             <span class="text-[10px] text-slate-500">P ${item.protein}g · K ${item.carbs}g · L ${item.fat}g</span>
@@ -1328,17 +1828,59 @@
                         <span class="text-indigo-700 font-semibold shrink-0">${item.calories} kkal</span>
                     </li>
                 `).join('');
-
-                showToast("Estimasi Gemini AI selesai! Klik Tambah ke Log.", "emerald");
+                showToast("Estimasi kalori berhasil dihitung oleh Gemini AI", "emerald");
             } catch (err) {
+                console.error("Gagal menghubungi Gemini AI:", err);
                 summary.textContent = "Gagal menghubungi Gemini AI";
-                list.innerHTML = `<li class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-200">Pastikan koneksi aktif atau gunakan parser kamus lokal sementara.</li>`;
-                submitBtn.disabled = true;
-                showToast("Gagal memproses dengan Gemini AI", "rose");
+                list.innerHTML = `<li class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-200">Pastikan API Key valid (jika dihosting di luar pratinjau Gemini), atau gunakan tombol <b>Tambah ke Log</b> (kamus lokal).</li>`;
+                showToast("Gagal menghubungi Gemini AI", "rose");
             } finally {
                 btn.disabled = false;
                 btnText.textContent = "Tanya Gemini AI";
             }
+        }
+
+        // --- 5B-3. PENGATURAN API KEY GEMINI DI LOCALSTORAGE ---
+        function loadGeminiApiKeyUI() {
+            const input = document.getElementById('gemini-api-key-input');
+            const status = document.getElementById('api-key-status');
+            if (!input || !status) return;
+
+            const savedKey = (localStorage.getItem(STORAGE_KEY_API_KEY) || "").trim();
+            input.value = savedKey;
+            if (savedKey) {
+                status.textContent = "Tersimpan";
+                status.className = "text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+            } else {
+                status.textContent = "Belum diisi";
+                status.className = "text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600";
+            }
+        }
+
+        function saveGeminiApiKey() {
+            const input = document.getElementById('gemini-api-key-input');
+            if (!input) return;
+            const key = input.value.trim();
+            if (key) {
+                localStorage.setItem(STORAGE_KEY_API_KEY, key);
+                showToast("API Key Gemini disimpan di browser ini", "emerald");
+            } else {
+                localStorage.removeItem(STORAGE_KEY_API_KEY);
+                showToast("API Key dikosongkan", "slate");
+            }
+            loadGeminiApiKeyUI();
+        }
+
+        function clearGeminiApiKey() {
+            localStorage.removeItem(STORAGE_KEY_API_KEY);
+            loadGeminiApiKeyUI();
+            showToast("API Key Gemini dihapus", "rose");
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('gemini-api-key-input');
+            if (!input) return;
+            input.type = input.type === 'password' ? 'text' : 'password';
         }
 
         // --- 5C. LOGIKA PELACAK OLAHRAGA & KALORI TERBAKAR (MET) ---
