@@ -20,10 +20,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Firebase SDK (Compat untuk integrasi single-file HTML) -->
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -77,10 +73,6 @@
                 <button onclick="openUserSwitcher()" class="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Ganti pengguna atau buat profil baru">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i>
                     <span id="header-username" class="max-w-[90px] truncate">Profil</span>
-                </button>
-                <button id="cloud-auth-btn" onclick="handleCloudAuthClick()" class="text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Sinkronisasi Cloud dengan Akun Google">
-                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
-                    <span id="cloud-auth-label" class="hidden sm:inline">Login Google</span>
                 </button>
                 <button onclick="openResetModal()" class="text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer" title="Reset daftar makanan hari ini">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
@@ -785,33 +777,6 @@
     </div>
 
     <script>
-        // --- 0. KONFIGURASI FIREBASE (CLOUD SYNC) ---
-        const firebaseConfig = {
-            apiKey: "AIzaSyC3R8ltLze9bV8JsbDVNhUXJmPS7OXEtck",
-            authDomain: "kaloritrackid.firebaseapp.com",
-            projectId: "kaloritrackid",
-            storageBucket: "kaloritrackid.firebasestorage.app",
-            messagingSenderId: "992827491746",
-            appId: "1:992827491746:web:5002bd8e3bee231cca5efb",
-            measurementId: "G-WNN5PL6LV5"
-        };
-
-        let firebaseApp = null;
-        let firebaseAuth = null;
-        let firebaseDb = null;
-        let currentCloudUser = null;
-        let unsubscribeCloud = null;
-
-        try {
-            if (typeof firebase !== 'undefined') {
-                firebaseApp = firebase.initializeApp(firebaseConfig);
-                firebaseAuth = firebase.auth();
-                firebaseDb = firebase.firestore();
-            }
-        } catch (err) {
-            console.error("Gagal menginisialisasi Firebase:", err);
-        }
-
         // --- 1. DATA QUICK ADD MENU INDONESIA & PRAKTIS ---
         const QUICK_ADD_ITEMS = [
             { name: "Nasi Putih (1 centong / 100g)", calories: 130, protein: 2.7, carbs: 28, fat: 0.3 },
@@ -977,7 +942,6 @@
             renderQuickAddButtons();
             renderExerciseOptions();
             setupEventListeners();
-            initFirebaseAuthListener();
 
             if (!appState.currentUser) {
                 openUserSwitcher(true);
@@ -985,105 +949,6 @@
                 loadUserData(appState.currentUser);
             }
         });
-
-        function initFirebaseAuthListener() {
-            if (!firebaseAuth) return;
-            firebaseAuth.onAuthStateChanged((user) => {
-                currentCloudUser = user || null;
-                updateCloudAuthUI();
-                if (user) {
-                    subscribeCloudData(user.uid);
-                } else if (unsubscribeCloud) {
-                    unsubscribeCloud();
-                    unsubscribeCloud = null;
-                }
-            });
-        }
-
-        function updateCloudAuthUI() {
-            const btn = document.getElementById('cloud-auth-btn');
-            const label = document.getElementById('cloud-auth-label');
-            if (!btn || !label) return;
-
-            if (currentCloudUser) {
-                btn.className = "text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer";
-                btn.title = `Tersinkron ke Cloud sebagai ${currentCloudUser.email} (klik untuk keluar)`;
-                label.textContent = "Cloud Aktif";
-            } else {
-                btn.className = "text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer";
-                btn.title = "Sinkronisasi Cloud dengan Akun Google";
-                label.textContent = "Login Google";
-            }
-        }
-
-        async function handleCloudAuthClick() {
-            if (!firebaseAuth) {
-                showToast("Firebase belum siap dimuat", "rose");
-                return;
-            }
-            if (currentCloudUser) {
-                try {
-                    await firebaseAuth.signOut();
-                    showToast("Keluar dari sinkronisasi Cloud", "slate");
-                } catch (err) {
-                    console.error("Gagal logout:", err);
-                    showToast("Gagal keluar dari akun Google", "rose");
-                }
-                return;
-            }
-            try {
-                const provider = new firebase.auth.GoogleAuthProvider();
-                await firebaseAuth.signInWithPopup(provider);
-                showToast("Berhasil login Google! Sinkronisasi Cloud aktif.", "emerald");
-            } catch (err) {
-                console.error("Gagal login Google:", err);
-                showToast("Gagal login Google. Pastikan domain sudah diizinkan di Firebase.", "rose");
-            }
-        }
-
-        function subscribeCloudData(uid) {
-            if (!firebaseDb) return;
-            if (unsubscribeCloud) unsubscribeCloud();
-
-            const docRef = firebaseDb.collection('users').doc(uid);
-            unsubscribeCloud = docRef.onSnapshot((doc) => {
-                if (doc.exists) {
-                    const data = doc.data();
-                    if (data.profile) {
-                        appState.profile = { ...appState.profile, ...data.profile };
-                    }
-                    if (data.history) {
-                        appState.history = data.history;
-                    }
-                    const dayData = appState.history[appState.selectedDate] || { foods: [], exercises: [] };
-                    appState.foods = dayData.foods ? [...dayData.foods] : [];
-                    appState.exercises = dayData.exercises ? [...dayData.exercises] : [];
-
-                    applyProfileToInputs();
-                    recalculateProfile();
-                    renderFoodList();
-                    renderExerciseList();
-                    updateExercisePreview();
-                    renderDashboard();
-                } else if (appState.currentUser) {
-                    // Unggah data lokal pertama kali jika cloud masih kosong
-                    saveToCloud();
-                }
-            }, (err) => {
-                console.error("Error sinkronisasi Cloud:", err);
-            });
-        }
-
-        function saveToCloud() {
-            if (!firebaseDb || !currentCloudUser) return;
-            firebaseDb.collection('users').doc(currentCloudUser.uid).set({
-                profile: appState.profile,
-                history: appState.history,
-                updatedAt: new Date().toISOString()
-            }, { merge: true }).catch((err) => {
-                console.error("Gagal menyimpan ke Cloud:", err);
-            });
-        }
 
         // --- 4. MANAJEMEN PENGGUNA, PROFIL & PENYIMPANAN ---
         function initUsers() {
@@ -1188,7 +1053,6 @@
             };
             localStorage.setItem(getUserStorageKey(appState.currentUser, 'profile'), JSON.stringify(appState.profile));
             localStorage.setItem(getUserStorageKey(appState.currentUser, 'history'), JSON.stringify(appState.history));
-            saveToCloud();
             if (typeof window.syncToFirestore === 'function') {
                 window.syncToFirestore(appState.profile, appState.history);
             }
@@ -2380,7 +2244,8 @@
                     showToast("Login Google berhasil! Cloud Sync aktif.", "emerald");
                 } catch (err) {
                     console.error("Gagal login Google:", err);
-                    showToast("Gagal login Google. Pastikan domain sudah diizinkan di Firebase.", "rose");
+                    const errCode = err?.code || "unknown";
+                    showToast(`Gagal login Google (${errCode}). Pastikan diakses lewat GitHub Pages.`, "rose");
                 }
             }
         };
